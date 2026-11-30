@@ -262,6 +262,82 @@ function freePort() {
     check('the row carries RUSH', /RUSH/.test(shown), shown);
     check('and says how long it has, in days', /Due in 2 days/.test(shown), shown);
 
+    // ── AND IT CAN BE MADE A RUSH AFTERWARDS ──
+    //
+    // The client rings back the morning after the punch. Until now the only
+    // place that answer could be changed was the approval box, which this
+    // order has already gone past, so the correction box asks it too.
+    console.log(NL + 'The correction box can turn an order into a RUSH');
+    await ev("openEditDetailsModal('" + row.order_id + "');");
+    await sleep(800);
+    check('the box asks the type of order',
+      await ev("!!document.getElementById('ed_Urgent')"));
+    // It opens on whatever the order already is, not blank - the person is
+    // correcting a row, not filling a form.
+    check('and opens on what this order already is',
+      (await ev("document.getElementById('ed_Urgent').value")) === 'Yes');
+    check('showing the day already promised',
+      (await ev("document.getElementById('ed_DueDate').value")) === due);
+
+    console.log(NL + 'Taking it off the RUSH list');
+    await ev("document.getElementById('ed_Urgent').value='No';ed_urgentSync();");
+    check('the date goes out of the way',
+      await ev("document.getElementById('ed_DueWrap').classList.contains('d-none')"));
+    await ev('void handleEditDetailsSubmit();');
+    for (let i = 0; i < 40; i++) {
+      const [[r]] = await db.query(
+        'SELECT order_type FROM orders WHERE order_id = ?', [row.order_id]);
+      if (r && r.order_type === 'Normal Order') break;
+      await sleep(250);
+    }
+    let [[back]] = await db.query(
+      'SELECT order_type, delivery_due_date FROM orders WHERE order_id = ?', [row.order_id]);
+    check('the order is Normal again', back.order_type === 'Normal Order', back);
+    check('and the promised date went with it',
+      back.delivery_due_date === null, back);
+
+    console.log(NL + 'And back on it, which is what the office asked for');
+    const later = inDays(6);
+    await ev("openEditDetailsModal('" + row.order_id + "');");
+    await sleep(800);
+    check('it opens on Normal now',
+      (await ev("document.getElementById('ed_Urgent').value")) === 'No');
+    // A RUSH with no date is what the boards cannot count from, so the form
+    // stops it here rather than posting it.
+    await ev("document.getElementById('ed_Urgent').value='Yes';ed_urgentSync();"
+      + 'void handleEditDetailsSubmit();');
+    await sleep(1200);
+    [[back]] = await db.query(
+      'SELECT order_type FROM orders WHERE order_id = ?', [row.order_id]);
+    check('a RUSH with no date is not posted', back.order_type === 'Normal Order', back);
+    const toastText = await ev("(document.querySelector('.toast-container')||document.body).innerText");
+    check('and the screen says what is missing', /reach the client/i.test(toastText || ''), toastText);
+
+    await ev("document.getElementById('ed_DueDate').value='" + later + "';"
+      + 'void handleEditDetailsSubmit();');
+    for (let i = 0; i < 40; i++) {
+      const [[r]] = await db.query(
+        'SELECT order_type FROM orders WHERE order_id = ?', [row.order_id]);
+      if (r && r.order_type === 'RUSH Order') break;
+      await sleep(250);
+    }
+    [[back]] = await db.query(
+      'SELECT order_type, delivery_due_date FROM orders WHERE order_id = ?', [row.order_id]);
+    check('with the date, the order is a RUSH again', back.order_type === 'RUSH Order', back);
+    check('carrying the new promised day',
+      urgency.day(back.delivery_due_date) === later, back);
+
+    // The whole point of changing it on this screen: the screen shows it.
+    await sleep(2000);
+    const again = await ev(
+      "Array.from(document.querySelectorAll('#ordersTableBody tr td'))"
+      + ".map(function (c) { return c.innerText; })"
+      + ".filter(function (t) { return t.indexOf('" + row.order_id + "') === 0; })"
+      + ".join(' ')");
+    check('and the dashboard row now reads RUSH', /RUSH/.test(again || ''), again);
+    check('with the days left counted from the new day',
+      /Due in 6 days/.test(again || ''), again);
+
     console.log(NL + 'Nothing shouted');
     check('no console errors on the page', errors.length === 0, errors.slice(0, 3));
 

@@ -230,6 +230,78 @@ const NL = String.fromCharCode(10);
         urgency.describe(empty) === null);
     }
 
+    // ── MADE A RUSH AFTERWARDS ──
+    //
+    // The office asked for this: the punch takes the answer, and then the
+    // client rings back the next morning and wants it sooner. The only place
+    // that could be changed was the approval box, which an order has already
+    // gone past, so there was nothing to do but punch it again.
+    console.log(NL + 'An order can be made a RUSH later');
+    const correct = async (orderId, over) => {
+      const form = new FormData();
+      const body = Object.assign({
+        dealerName: 'Dealer One', clientName: 'Client One',
+        designerName: 'Rakesh', designTime: '1 Hour', remark: 'Probe order',
+      }, over || {});
+      for (const [k, v] of Object.entries(body)) if (v !== undefined) form.append(k, v);
+      const r = await go('/api/orders/' + orderId + '/edit',
+        { method: 'PUT', headers: { cookie: jar }, body: form });
+      return { status: r.status, json: await r.json().catch(() => null) };
+    };
+
+    const later = dayOff(5);
+    const madeRush = await correct(no.json.orderId,
+      { urgent: 'Yes', deliveryDueDate: later });
+    check('the correction is accepted',
+      madeRush.status === 200 && madeRush.json.success, madeRush);
+    let lateRow = await rowOf(no.json.orderId);
+    check('the order that was Normal is now RUSH',
+      lateRow.order_type === 'RUSH Order', lateRow);
+    check('with the day the client was promised',
+      urgency.day(lateRow.delivery_due_date) === later, lateRow);
+
+    // The same rule as the punch, on the route and not only in the browser.
+    const lateBare = await correct(no.json.orderId, { urgent: 'Yes' });
+    check('a RUSH with no date is refused here too', lateBare.status === 400, lateBare);
+    check('and says what is missing',
+      /date/i.test((lateBare.json && lateBare.json.error) || ''), lateBare.json);
+    const lateJunk = await correct(no.json.orderId,
+      { urgent: 'Yes', deliveryDueDate: 'soon' });
+    check('a date that is not a date is refused', lateJunk.status === 400, lateJunk);
+    check('and the order keeps what it had through both refusals',
+      urgency.day((await rowOf(no.json.orderId)).delivery_due_date) === later);
+
+    // Back off the list again, and the date has to go with it - an order left
+    // holding a promised date would still be counted down to by every board.
+    const backToNormal = await correct(no.json.orderId, { urgent: 'No' });
+    check('it can be taken off the RUSH list again',
+      backToNormal.status === 200, backToNormal);
+    lateRow = await rowOf(no.json.orderId);
+    check('and the promised date goes with it',
+      lateRow.order_type === 'Normal Order' && lateRow.delivery_due_date === null, lateRow);
+
+    // AN ORDER PUNCHED BEFORE THE QUESTION EXISTED has neither, and the box
+    // opens unanswered. Correcting the dealer on such an order must not write
+    // "Normal Order" over a blank nobody answered.
+    await db.query(
+      `INSERT INTO orders (order_id, dealer_name, client_name, india_designer)
+       VALUES (?,?,?,?)`, ['U-OLD', 'Dealer One', 'Client One', 'Rakesh']);
+    const untouched = await correct('U-OLD', { remark: 'Just the remark' });
+    check('an old order can still be corrected without answering',
+      untouched.status === 200, untouched);
+    const oldRow = await rowOf('U-OLD');
+    check('and its blank stays blank',
+      !oldRow.order_type && oldRow.delivery_due_date === null, oldRow);
+
+    // The box itself has to offer it, in the same words as the punch.
+    const dash = fs.readFileSync(path.join(ROOT, 'views/views/dashboard.ejs'), 'utf8');
+    const boxStart = dash.indexOf('id="editDetailsModal"');
+    const box = dash.slice(boxStart, dash.indexOf('</div>\n\n<!-- Manage Data Modal', boxStart));
+    check('the correction box asks for the type of order',
+      box.includes('id="ed_Urgent"') && /RUSH Order/.test(box), boxStart);
+    check('and for the day the client was promised',
+      box.includes('id="ed_DueDate"'));
+
     console.log(NL + 'Everything reads the one rule');
     const onePlace = (file, what) => {
       const src = fs.readFileSync(path.join(ROOT, file), 'utf8');

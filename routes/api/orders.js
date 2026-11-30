@@ -474,6 +474,22 @@ router.put('/:id/edit', requireLogin, upload.single('file'), async (req, res) =>
       remarks: remark,
     };
 
+    // THE ORDER CAN BE MADE A RUSH HERE TOO, which is what the office asked
+    // for: the punch takes the answer, and then the client moves the date.
+    // Checked with the punch's own rule, not a copy of it - a RUSH that
+    // reaches the column without a date is what the boards cannot show.
+    // Nothing is written when the box sent no answer, so the other
+    // corrections on this form stay usable on an order punched before the
+    // question existed.
+    if (req.body.urgent !== undefined && String(req.body.urgent).trim() !== '') {
+      const urgency = parseUrgency(req.body.urgent, req.body.deliveryDueDate);
+      if (urgency.error) return res.status(400).json({ success: false, error: urgency.error });
+      updates.order_type = urgency.orderType;
+      // Null on a Normal: a date left behind would keep the order on the
+      // RUSH countdowns after somebody had taken it off the list.
+      updates.delivery_due_date = urgency.dueDate;
+    }
+
     // Update designer in the correct column
     if (order.india_designer) updates.india_designer = designerName;
     else if (order.overseas_designer) updates.overseas_designer = designerName;

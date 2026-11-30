@@ -465,6 +465,29 @@
             </select>
             <input type="text" class="form-control mt-2 d-none" id="ed_TimeCustom" maxlength="40" placeholder="How long? e.g. 3 Hours, Tomorrow 11 am" oninput="dt_clearInvalid(this)">
           </div>
+          <!-- AN ORDER CAN BECOME A RUSH AFTER IT IS PUNCHED. The punch asks
+               this, but the client changes their mind the next morning, and
+               until now the only way to put that right was the approval box -
+               which an order has already passed. Same two questions, same
+               words, so the floor reads one thing everywhere.
+
+               No "today is the earliest" here, unlike the punch: an order
+               taken last week with a date in the past is a real row, and
+               refusing to reopen it would stop somebody correcting the
+               dealer's name on it. -->
+          <div class="col-md-6">
+            <label class="form-label fw-bold">Type of Order</label>
+            <select id="ed_Urgent" class="form-select" onchange="ed_urgentSync()">
+              <option value="">Select...</option>
+              <option value="Yes">RUSH Order</option>
+              <option value="No">Normal Order</option>
+            </select>
+          </div>
+          <div class="col-md-6 d-none" id="ed_DueWrap">
+            <label class="form-label fw-bold">Delivery to client by*</label>
+            <input type="date" class="form-control" id="ed_DueDate">
+            <div class="form-text">The day the client has been promised it.</div>
+          </div>
           <div class="col-12">
             <label class="form-label fw-bold">Initial File (Replace)</label>
             <input type="file" id="ed_File" class="form-control" accept="<%= designFiles %>" data-direct="drive"/>
@@ -1102,6 +1125,14 @@ function openEditDetailsModal(ID) {
   document.getElementById('ed_Designer').value = order.Designer || '';
   dt_set('ed_Time', order.Possible_design_time || '');
   document.getElementById('ed_Remark').value = order.Remarks || '';
+  // Order_Type is the words the boards use; the select answers yes or no, the
+  // same as the punch does, and the server turns one into the other. An order
+  // punched before this was asked has neither, and opens unanswered.
+  var type = String(order.Order_Type || '');
+  document.getElementById('ed_Urgent').value =
+    /rush/i.test(type) ? 'Yes' : (type ? 'No' : '');
+  document.getElementById('ed_DueDate').value = order.Delivery_Due || '';
+  ed_urgentSync();
   new bootstrap.Modal(document.getElementById('editDetailsModal')).show();
 }
 
@@ -1221,6 +1252,14 @@ async function handleEditDetailsSubmit() {
   const time = dt_value('ed_Time');
   if(!dt_demandCustom('ed_Time')) { showToast('warning','Type how long the design will take.'); return; }
   const remark = document.getElementById('ed_Remark').value;
+  const urgent = document.getElementById('ed_Urgent').value;
+  const dueDate = document.getElementById('ed_DueDate').value;
+  // Word for word what the punch says, because it is the same mistake: the
+  // boards count the days left from this date, so a RUSH without one shows
+  // nothing where the countdown should be.
+  if (urgent === 'Yes' && !dueDate) {
+    showToast('warning','A RUSH order needs the date it must reach the client.'); return;
+  }
   const file = document.getElementById('ed_File').files[0];
   const formData = new FormData();
   formData.append('dealerName', dealer);
@@ -1228,6 +1267,12 @@ async function handleEditDetailsSubmit() {
   formData.append('designerName', designer);
   formData.append('designTime', time);
   formData.append('remark', remark);
+  // Left out entirely when nobody answered, so an old order's blank stays
+  // blank instead of being written as Normal by a box that was never touched.
+  if (urgent) {
+    formData.append('urgent', urgent);
+    if (urgent === 'Yes') formData.append('deliveryDueDate', dueDate);
+  }
   showLoading(true);
   try {
     if (file) formData.append('fileToken', (await ArabellaUpload.send(file)).token);
@@ -1721,6 +1766,15 @@ function punchUrgentSync() {
   if (!yes) date.value = '';
   else date.min = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
     .toISOString().slice(0, 10);
+}
+
+// The same showing and hiding for the correction box. It does NOT blank the
+// date on the way to Normal while the box is still open - the person may be
+// toggling to read it - but the server drops the date on a Normal, so an
+// order that stops being a RUSH cannot keep a promise date behind the screen.
+function ed_urgentSync() {
+  const yes = document.getElementById('ed_Urgent').value === 'Yes';
+  document.getElementById('ed_DueWrap').classList.toggle('d-none', !yes);
 }
 
 function resetForm() {
