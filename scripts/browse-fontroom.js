@@ -271,6 +271,28 @@ const freePort = () => new Promise((res, rej) => {
     check('and no empty picture is left behind',
       await ev("document.getElementById('fr_img').hidden === true"));
 
+    // ── THE DAY THIS SHIPS ──
+    //
+    // The code goes live before the pages are re-imported, so for a while
+    // the live database has font pages with no shelf on them. The room must
+    // not open over them: four headings above nothing, with 82 pages hidden
+    // behind it, is a worse page than the grid that was there before.
+    console.log(NL + 'A database that has not been re-imported yet');
+    await db.query("UPDATE catalogue_items SET sub_category = NULL WHERE category = 'Fonts'");
+    await send('Page.navigate', { url: BASE + '/client/arabella/catalogue' });
+    for (let i = 0; i < 60; i++) {
+      if (await ev("typeof fr_pick === 'function' && !!(window.c_items||[]).length").catch(() => false)) break;
+      await sleep(250);
+    }
+    await ev("c_pickCat('Fonts')");
+    await sleep(1200);
+    check('Fonts stays the grid it has always been',
+      await ev("document.getElementById('c_fontroom').hidden === true")
+      && await ev("document.getElementById('c_grid').style.display !== 'none'"));
+    check('and the pages are still on the page',
+      (await ev("document.querySelectorAll('#c_grid .tile').length")) === 5,
+      await ev("document.querySelectorAll('#c_grid .tile').length"));
+
     console.log(NL + 'Nothing shouted');
     check('no console errors on the page', errors.length === 0, errors.slice(0, 3));
 

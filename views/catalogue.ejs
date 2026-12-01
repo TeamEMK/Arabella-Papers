@@ -816,11 +816,28 @@ var FR_PAGE = 0;           // which page of it, from zero
 var FR_WAY = 1;            // which way the last turn went, for the movement
 var FR_SHELVES = [];
 
+// Are there shelves to read at all?
+//
+// THIS IS WHAT STANDS BETWEEN A DEPLOY AND AN EMPTY PAGE. The room shows
+// pages by shelf; a database where the font pages have not been re-imported
+// yet has font pages with no shelf on them, and the room would show four
+// headings over nothing while the pages themselves sat hidden behind it.
+// Until the shelves are there, Fonts is the grid it has always been.
+function fr_haveShelves() {
+  for (var i = 0; i < c_items.length; i++) {
+    if (c_items[i].category === 'Fonts' && c_items[i].sub_category) return true;
+  }
+  return false;
+}
+
 function fr_mode() {
   // The shelves are already on their way: they are asked for when the page
   // loads, because the rail needs the count too.
-  // Fonts, and no question being asked of the whole catalogue.
-  var on = c_cat === 'Fonts' && !(document.getElementById('c_search').value || '').trim();
+  // Fonts, no question being asked of the whole catalogue, and something on
+  // the shelves to read.
+  var on = c_cat === 'Fonts'
+    && !(document.getElementById('c_search').value || '').trim()
+    && fr_haveShelves();
   document.getElementById('c_fontroom').hidden = !on;
   document.getElementById('c_grid').style.display = on ? 'none' : '';
   if (on && !FR_READY) fr_boot();
