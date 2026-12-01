@@ -213,6 +213,97 @@
     .fr-page img { max-width: 100%; display: block; margin: 0 auto; cursor: zoom-in; }
     .fr-none { padding: 40px; text-align: center; color: var(--dim); font-size: 13px; }
 
+    /* ── movement ──────────────────────────────────
+       Gold on near-black is a quiet page, and quiet pages read as static
+       ones. Everything here is short and has a reason: the chips arrive in
+       order so the eye is led along the four shelves, the gold button takes
+       a single sweep of light the way foil does when a card is tilted, and
+       a page turn travels the way the reader was turned. Nothing loops,
+       nothing bounces, nothing moves while it is being read. */
+    @keyframes fr-rise {
+      from { opacity: 0; transform: translateY(9px); }
+      to   { opacity: 1; transform: none; }
+    }
+    @keyframes fr-page-in {
+      from { opacity: 0; transform: translateX(var(--fr-from, 16px)); }
+      to   { opacity: 1; transform: none; }
+    }
+    /* The bar that runs while a 400KB page is on its way. It is the only
+       thing on this screen that repeats, and it stops the moment the page
+       lands. */
+    @keyframes fr-wait {
+      0%   { transform: translateX(-100%); }
+      100% { transform: translateX(400%); }
+    }
+
+    .fontroom[hidden] { display: none; }
+    .fr-top, .fr-chips, .fr-view { animation: fr-rise .45s ease backwards; }
+    .fr-chips { animation-delay: .06s; }
+    .fr-view  { animation-delay: .12s; }
+
+    .fr-chip {
+      transition: transform .22s ease, border-color .22s ease,
+                  box-shadow .22s ease, background-color .22s ease;
+      animation: fr-rise .42s ease backwards;
+    }
+    .fr-chip:nth-child(1) { animation-delay: .10s; }
+    .fr-chip:nth-child(2) { animation-delay: .16s; }
+    .fr-chip:nth-child(3) { animation-delay: .22s; }
+    .fr-chip:nth-child(4) { animation-delay: .28s; }
+    .fr-chip:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(0,0,0,.42); }
+    .fr-chip:active { transform: translateY(-1px); }
+    .fr-chip.on { box-shadow: 0 10px 26px rgba(201,154,59,.22); }
+
+    /* Foil catches the light once as the card turns. */
+    .fr-all { position: relative; overflow: hidden; transition: filter .2s ease, transform .2s ease; }
+    .fr-all::after {
+      content: ''; position: absolute; top: 0; left: -45%; width: 32%; height: 100%;
+      background: linear-gradient(100deg, transparent, rgba(255,255,255,.48), transparent);
+      transform: skewX(-18deg); transition: left .6s ease;
+    }
+    .fr-all:hover::after { left: 118%; }
+    .fr-all:hover { transform: translateY(-1px); }
+    .fr-all i { transition: transform .25s ease; }
+    .fr-all:hover i { transform: translateY(3px); }
+
+    /* The outline button fills from the left rather than lighting up: the
+       same gold as the one above it, arriving a different way, so the two
+       downloads do not read as the same button twice. */
+    .fr-dl {
+      background-image: linear-gradient(180deg, var(--gold-lit), var(--gold));
+      background-repeat: no-repeat; background-size: 0% 100%;
+      transition: background-size .3s ease, color .3s ease;
+    }
+    .fr-dl:hover { background-size: 100% 100%; color: #1a1408; }
+
+    .fr-bar button { transition: border-color .2s ease, color .2s ease, transform .12s ease; }
+    .fr-bar button:active:not(:disabled) { transform: scale(.92); }
+    .fr-where { transition: opacity .2s ease; }
+
+    .fr-view { position: relative; }
+    .fr-view::before {
+      content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--gold-lit), transparent);
+      width: 25%; opacity: 0; pointer-events: none;
+    }
+    .fr-view.busy::before { opacity: 1; animation: fr-wait 1.1s linear infinite; }
+
+    .fr-page img { animation: fr-page-in .42s ease; transition: opacity .2s ease; }
+    /* The page already open stays up while the next one is fetched. A white
+       box between two pages makes a 400KB download feel like a fault. */
+    .fr-view.busy .fr-page img { opacity: .45; }
+
+    /* Somebody who has asked their machine to stop moving things gets a page
+       that does not move. Every rule above is undone here, not softened. */
+    @media (prefers-reduced-motion: reduce) {
+      .fr-top, .fr-chips, .fr-view, .fr-chip, .fr-page img { animation: none !important; }
+      .fr-chip, .fr-all, .fr-dl, .fr-bar button, .fr-page img { transition: none !important; }
+      .fr-all::after { display: none; }
+      .fr-chip:hover, .fr-all:hover { transform: none; }
+      .fr-view.busy::before { animation: none; opacity: 1; width: 100%; }
+      .fr-view.busy .fr-page img { opacity: 1; }
+    }
+
     @media (max-width: 760px) {
       .fontroom { padding: 4px 20px 150px; }
       .fr-all { margin-left: 0; width: 100%; justify-content: center; }
@@ -562,8 +653,13 @@
         <a class="fr-dl" id="fr_dl" href="#" target="_blank" rel="noopener" hidden>
           Download full catalog</a>
       </div>
+      <%# ONE picture that gets a new source, not a new picture each time.
+          Replacing the element emptied the frame for as long as the next
+          page took to arrive, which on a 400KB scan is long enough to read
+          as a fault. %>
       <div class="fr-page" id="fr_page">
-        <div class="fr-none">Bringing out the type...</div>
+        <img id="fr_img" alt="" hidden onclick="fr_zoom()">
+        <div class="fr-none" id="fr_none">Bringing out the type...</div>
       </div>
     </div>
   </section>
@@ -710,6 +806,7 @@ function c_cats() {
 var FR_READY = false;      // the shelves have been fetched
 var FR_SHELF = '';         // which one is open, by label
 var FR_PAGE = 0;           // which page of it, from zero
+var FR_WAY = 1;            // which way the last turn went, for the movement
 var FR_SHELVES = [];
 
 function fr_mode() {
@@ -755,15 +852,75 @@ function fr_pages(shelf) {
 }
 
 function fr_pick(shelf) {
+  if (shelf === FR_SHELF) return;
   FR_SHELF = shelf;
   FR_PAGE = 0;
+  FR_WAY = 1;
   fr_render();
 }
 
 function fr_step(by) {
   var pages = fr_pages(FR_SHELF);
+  var was = FR_PAGE;
   FR_PAGE = Math.min(Math.max(FR_PAGE + by, 0), Math.max(pages.length - 1, 0));
+  if (FR_PAGE === was) return;
+  // Which way the page travels, so turning forward and turning back do not
+  // look like the same movement.
+  FR_WAY = by > 0 ? 1 : -1;
   fr_render();
+}
+
+// The page being read, for the lightbox - the picture is swapped in place
+// now, so the id is held here rather than read off the element.
+function fr_zoom() {
+  var page = fr_pages(FR_SHELF)[FR_PAGE];
+  if (page) c_zoom(page.id);
+}
+
+/**
+ * Put a page up, keeping the one already there until the new one has
+ * arrived.
+ *
+ * The scans are about 400KB each. Pointing the visible picture straight at
+ * the next source blanks the frame while it loads; loading it to one side
+ * first means the reader never shows an empty page, only a dimmed one with
+ * the bar running.
+ */
+function fr_show(page) {
+  var img = document.getElementById('fr_img');
+  var none = document.getElementById('fr_none');
+  var view = document.querySelector('.fr-view');
+  if (!page) {
+    img.hidden = true;
+    none.hidden = false;
+    none.textContent = 'This shelf has not been put up yet.';
+    view.classList.remove('busy');
+    return;
+  }
+  var url = BASE + '/image/' + page.id;
+  if (img.getAttribute('src') === url) return;
+  view.classList.add('busy');
+  var loading = new Image();
+  loading.onload = function () {
+    img.src = url;
+    img.alt = page.name || FR_SHELF;
+    img.hidden = false;
+    none.hidden = true;
+    view.classList.remove('busy');
+    // The animation is replayed by hand: the element is the same one, so
+    // the browser has no reason to run it again on its own.
+    img.style.setProperty('--fr-from', (FR_WAY >= 0 ? 16 : -16) + 'px');
+    img.style.animation = 'none';
+    void img.offsetWidth;
+    img.style.animation = '';
+  };
+  loading.onerror = function () {
+    view.classList.remove('busy');
+    img.hidden = true;
+    none.hidden = false;
+    none.textContent = 'That page could not be brought out just now.';
+  };
+  loading.src = url;
 }
 
 function fr_render() {
@@ -780,16 +937,10 @@ function fr_render() {
 
   var pages = fr_pages(FR_SHELF);
   var page = pages[FR_PAGE];
-  var box = document.getElementById('fr_page');
-  if (!page) {
-    box.innerHTML = '<div class="fr-none">This shelf has not been put up yet.</div>';
-  } else {
-    box.innerHTML = '<img src="' + BASE + '/image/' + page.id + '" alt="'
-      + esc(page.name || FR_SHELF) + '" onclick="c_zoom(' + page.id + ')">';
-    // The next page, fetched while this one is being read, so turning the
-    // page does not show a white box first.
-    if (pages[FR_PAGE + 1]) new Image().src = BASE + '/image/' + pages[FR_PAGE + 1].id;
-  }
+  fr_show(page);
+  // The next page, fetched while this one is being read, so turning forward
+  // - which is what nearly everybody does - is instant.
+  if (page && pages[FR_PAGE + 1]) new Image().src = BASE + '/image/' + pages[FR_PAGE + 1].id;
   document.getElementById('fr_where').textContent =
     pages.length ? (FR_PAGE + 1) + ' / ' + pages.length : '';
   document.getElementById('fr_prev').disabled = FR_PAGE <= 0;
