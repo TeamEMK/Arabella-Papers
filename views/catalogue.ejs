@@ -266,15 +266,22 @@
     .fr-all i { transition: transform .25s ease; }
     .fr-all:hover i { transform: translateY(3px); }
 
-    /* The outline button fills from the left rather than lighting up: the
-       same gold as the one above it, arriving a different way, so the two
-       downloads do not read as the same button twice. */
-    .fr-dl {
-      background-image: linear-gradient(180deg, var(--gold-lit), var(--gold));
-      background-repeat: no-repeat; background-size: 0% 100%;
-      transition: background-size .3s ease, color .3s ease;
+    /* The outline button lights up rather than sliding: the gold arrives
+       over the whole button at once.
+       IT FILLED FROM THE LEFT BEFORE, and the writing went dark the moment
+       the pointer landed - so for a third of a second there was dark text
+       on the half that had not filled yet, and the button read as empty.
+       The fill is even now, and the writing only turns dark once there is
+       gold under all of it (the delay on `color`). Gold on dark before,
+       dark on gold after, and nothing illegible in between. */
+    .fr-dl { position: relative; z-index: 0; transition: color .12s ease .16s; }
+    .fr-dl::before {
+      content: ''; position: absolute; inset: 0; z-index: -1;
+      background: linear-gradient(180deg, var(--gold-lit), var(--gold));
+      opacity: 0; transition: opacity .26s ease;
     }
-    .fr-dl:hover { background-size: 100% 100%; color: #1a1408; }
+    .fr-dl:hover { color: #1a1408; }
+    .fr-dl:hover::before { opacity: 1; }
 
     .fr-bar button { transition: border-color .2s ease, color .2s ease, transform .12s ease; }
     .fr-bar button:active:not(:disabled) { transform: scale(.92); }
@@ -297,7 +304,7 @@
        that does not move. Every rule above is undone here, not softened. */
     @media (prefers-reduced-motion: reduce) {
       .fr-top, .fr-chips, .fr-view, .fr-chip, .fr-page img { animation: none !important; }
-      .fr-chip, .fr-all, .fr-dl, .fr-bar button, .fr-page img { transition: none !important; }
+      .fr-chip, .fr-all, .fr-dl, .fr-dl::before, .fr-bar button, .fr-page img { transition: none !important; }
       .fr-all::after { display: none; }
       .fr-chip:hover, .fr-all:hover { transform: none; }
       .fr-view.busy::before { animation: none; opacity: 1; width: 100%; }

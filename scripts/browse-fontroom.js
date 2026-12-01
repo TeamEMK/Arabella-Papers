@@ -238,6 +238,20 @@ const freePort = () => new Promise((res, rej) => {
     check('and this shelf has its own catalogue',
       await ev("!document.getElementById('fr_dl').hidden"));
 
+    // THE BUTTON THAT READ AS EMPTY. It used to fill from the left while the
+    // writing went dark at once, so for a third of a second the unfilled
+    // half carried dark text on dark. The fill is even now and the writing
+    // waits for it, which is a thing about CSS rather than about the DOM -
+    // so the rule itself is what is checked.
+    const look = await ev(
+      "(function(){var c=getComputedStyle(document.getElementById('fr_dl'));"
+      + "var b=getComputedStyle(document.getElementById('fr_dl'),'::before');"
+      + "return { fill: b.backgroundImage, even: b.opacity, wait: c.transitionDelay };})()");
+    check('the catalogue button fills evenly, not from one side',
+      /gradient/.test(look.fill || '') && look.even === '0', look);
+    check('and its writing waits for the gold',
+      parseFloat(look.wait) > 0, look.wait);
+
     console.log(NL + 'A shelf with no file is still browsable');
     await ev("fr_pick('Script')");
     await sleep(1200);
