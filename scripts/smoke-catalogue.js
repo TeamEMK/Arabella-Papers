@@ -336,6 +336,90 @@ const PNG = Buffer.from(
   }
   check('but sending over and over does get cut off', stopped > 0, { stopped });
 
+  // ══════════════════════════════════════════════════════
+  // THE FONT ROOM
+  //
+  // Fonts is browsed differently from the rest of the catalogue: four
+  // shelves, one page shown large, and the PDF of each shelf to take away.
+  // What is worth proving is the part that is easy to get silently wrong -
+  // which pages belong to which shelf, and that a download button is only
+  // offered when there is something behind it.
+  // ══════════════════════════════════════════════════════
+  console.log('\nThe font library');
+  const fontPage = async (shelf, n) => {
+    await db.query(
+      `INSERT INTO catalogue_items
+         (category, sub_category, name, code, file_name, mime_type, bytes, thumb, sort_order, is_active)
+       VALUES ('Fonts', ?, ?, '', ?, 'image/jpeg', ?, ?, ?, 1)`,
+      [shelf, shelf + ' / Page ' + n, shelf + '.pdf:' + n, PNG, PNG, n]);
+  };
+  for (let i = 1; i <= 3; i++) await fontPage('Serif', i);
+  for (let i = 1; i <= 2; i++) await fontPage('Script', i);
+
+  let f = await get(ROOM + '/api/fonts', jar);
+  check('the shelves come back', f.json && f.json.success === true, f.json);
+  const shelves = (f.json && f.json.shelves) || [];
+  check('all four of them, in the order the office set',
+    shelves.map(x => x.label).join('|') === 'Serif|Sans Serif|Script|Display & Decorative',
+    shelves.map(x => x.label));
+  // The bound volume is the button at the top, not a fifth chip. It was in
+  // the same table, and without this it would have drawn one.
+  check('the complete library is handed over separately',
+    f.json.library && f.json.library.shelf === 'library'
+    && !shelves.some(x => x.shelf === 'library'), f.json.library);
+  const serifShelf = shelves.find(x => x.label === 'Serif');
+  const scriptShelf = shelves.find(x => x.label === 'Script');
+  const sansShelf = shelves.find(x => x.label === 'Sans Serif');
+  check('each shelf counts its own pages',
+    serifShelf.pages === 3 && scriptShelf.pages === 2 && sansShelf.pages === 0,
+    shelves.map(x => x.label + ':' + x.pages));
+
+  // What the chip says it holds is the office's own figure, because a page
+  // carries several faces and nothing here can count them.
+  await db.query("UPDATE font_library SET count_text = '125+ fonts' WHERE shelf = 'serif'");
+  f = await get(ROOM + '/api/fonts', jar);
+  check('and says what the office typed, where they typed it',
+    f.json.shelves.find(x => x.label === 'Serif').count_text === '125+ fonts');
+
+  // A shelf with nowhere to download from still has to be browsable: only
+  // the button goes, not the chip.
+  check('a shelf with no file still comes back',
+    f.json.shelves.every(x => 'pdf_url' in x) && !f.json.shelves[0].pdf_url,
+    f.json.shelves.map(x => x.pdf_url));
+  const view = require('fs').readFileSync(path.join(ROOT, 'views/catalogue.ejs'), 'utf8');
+  check('and the page leaves a button with nowhere to go out',
+    /\.fr-all\[hidden\], \.fr-dl\[hidden\] \{ display: none; \}/.test(view));
+
+  await db.query("UPDATE font_library SET pdf_url = 'https://example.test/serif.pdf' WHERE shelf = 'serif'");
+  f = await get(ROOM + '/api/fonts', jar);
+  check('once there is a file, the link is handed over',
+    f.json.shelves.find(x => x.label === 'Serif').pdf_url === 'https://example.test/serif.pdf');
+
+  // THE PAGES THEMSELVES still come down the ordinary items route, so the
+  // room can tell which page belongs to which shelf.
+  r = await get(ROOM + '/api/items', jar);
+  const serifPages = r.json.data.filter(i => i.sub_category === 'Serif');
+  check('a font page says which shelf it is on', serifPages.length === 3, serifPages.length);
+  check('and a border still says nothing',
+    r.json.data.filter(i => i.category === 'Motifs').every(i => !i.sub_category));
+
+  // THE ONE THAT WOULD NOT BE NOTICED FOR A SEASON. "SANS SERIF FONTS.pdf"
+  // ends in the word serif, so an importer that tests for serif first files
+  // every sans-serif page under Serif - and the only sign is a count nobody
+  // can check without opening the book.
+  const importer = require('fs').readFileSync(path.join(ROOT, 'scripts/import-catalogue.py'), 'utf8');
+  check('the importer asks about sans serif before serif',
+    importer.indexOf("'sans serif'") > -1
+    && importer.indexOf("'sans serif'") < importer.indexOf("('serif',"), 'FONT_SHELVES order');
+  // And the bound library is never rendered into the gallery: its pages are
+  // the same pages, so the room would show every one of them twice.
+  check('and leaves the bound library out of the gallery',
+    /SKIP_WHOLE_LIBRARY/.test(importer));
+
+  // The shelves put up for this section come down again: what follows counts
+  // what is on the public page, and five font pages would make it lie.
+  await db.query("DELETE FROM catalogue_items WHERE category = 'Fonts'");
+
   console.log('\nDeleting');
   r = await asAdmin('DELETE', '/api/catalogue/' + hiddenId);
   check('it goes', r.json.success === true, r.json);

@@ -49,6 +49,36 @@ JPEG_QUALITY = 82
 THUMB_DPI = 56
 THUMB_QUALITY = 72
 
+# The four shelves the font catalogue is cut into. The client sends one PDF
+# per shelf and a fifth that is all four bound together; the fifth is the
+# download at the top of the page and its pages are the same pages, so it is
+# not rendered into the gallery twice - see SKIP_WHOLE_LIBRARY below.
+#
+# Sans Serif is tested before Serif on purpose: "SANS SERIF FONTS.pdf" ends
+# in the word serif too, and the wrong order would file every sans-serif page
+# under Serif without anybody noticing until the counts were read.
+FONT_SHELVES = [
+    ('sans serif', 'Sans Serif'),
+    ('sans-serif', 'Sans Serif'),
+    ('serif', 'Serif'),
+    ('script', 'Script'),
+    ('display', 'Display & Decorative'),
+    ('decorative', 'Display & Decorative'),
+]
+
+# The bound-together volume. It is the file behind "Download the complete
+# font library" and nothing else.
+SKIP_WHOLE_LIBRARY = 'library'
+
+
+def font_shelf(low):
+    """Which shelf a font PDF belongs on, or an empty string when it does not say."""
+    for word, shelf in FONT_SHELVES:
+        if word in low:
+            return shelf
+    return ''
+
+
 # Which volume each file belongs to, and what to call it. Taken from the file
 # names the office actually uses, so dropping a new "Arabella-Borders_Vol 2"
 # into the folder needs no code change.
@@ -62,6 +92,12 @@ def classify(filename):
                            ('monogram', 'Monograms'), ('motif', 'Motifs'),
                            ('pattern', 'Patterns')):
         if word in low:
+            # A font file says which shelf it is, and the shelf is also what
+            # its pages are called - "Serif / Page 3" rather than "Vol 2 /
+            # Page 3", which told a customer nothing about what was on it.
+            shelf = font_shelf(low) if category == 'Fonts' else ''
+            if shelf:
+                return category, shelf
             # The volume, where the name carries one: Fonts has three files and
             # "Fonts - Page 3" three times over would be unreadable.
             vol = re.search(r'vol[\s_-]*([0-9]+)', low)
@@ -104,6 +140,9 @@ def main():
     ap.add_argument('--live', action='store_true', help='write to the live database')
     ap.add_argument('--dry', action='store_true', help='render only, write nothing')
     ap.add_argument('--db', help='a different database name, for trying it out')
+    ap.add_argument('--retire-old-fonts', action='store_true',
+                    help='delete font pages that belong to no shelf '
+                         '(the Vol 1 / Vol 2 / KPC volumes the four replace)')
     args = ap.parse_args()
 
     pdfs = sorted(f for f in os.listdir(args.folder) if f.lower().endswith('.pdf'))
@@ -128,6 +167,13 @@ def main():
     for pdf in pdfs:
         path = os.path.join(args.folder, pdf)
         category, label = classify(pdf)
+        # The whole library is the four shelves bound together. Rendering it
+        # as well would put every page in the gallery twice.
+        if (category == 'Fonts' and SKIP_WHOLE_LIBRARY in pdf.lower()
+                and not font_shelf(pdf.lower())):
+            print('  %-38s %-11s skipped: the bound library, which is the '
+                  'download at the top of the page' % (pdf[:38], category))
+            continue
         doc = pymupdf.open(path)
 
         # A volume is replaced, not added to. Running this twice on the same
@@ -146,13 +192,16 @@ def main():
             size += len(blob) + len(small)
             name = ('%s · Page %d' % (label, i)) if label else ('Page %d' % i)
 
+            shelf = font_shelf(pdf.lower()) if category == 'Fonts' else ''
             if conn:
                 with conn.cursor() as cur:
                     cur.execute(
                         'INSERT INTO catalogue_items '
-                        '(category, name, code, file_name, mime_type, bytes, thumb, sort_order, is_active) '
-                        'VALUES (%s,%s,%s,%s,%s,%s,%s,%s,1)',
-                        (category, name, '', '%s:%d' % (pdf, i), 'image/jpeg', blob, small, position))
+                        '(category, sub_category, name, code, file_name, mime_type, '
+                        ' bytes, thumb, sort_order, is_active) '
+                        'VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,1)',
+                        (category, shelf or None, name, '', '%s:%d' % (pdf, i),
+                         'image/jpeg', blob, small, position))
             position += 1
             pages += 1
 
@@ -161,6 +210,19 @@ def main():
         total_bytes += size
         print('  %-38s %-11s %3d pages  %6.1f MB'
               % (pdf[:38], category, pages, size / 1048576))
+
+    # THE VOLUMES THE SHELVES REPLACE. The client asked for the old font
+    # pages to go: they are the previous cut of the same library, and a
+    # customer seeing both would quote a code from a catalogue the office no
+    # longer prints. Asked for in so many words rather than done quietly,
+    # because it deletes rows.
+    if conn and args.retire_old_fonts:
+        with conn.cursor() as cur:
+            cur.execute('DELETE FROM catalogue_items '
+                        ' WHERE category = %s AND (sub_category IS NULL OR sub_category = %s)',
+                        ('Fonts', ''))
+            print()
+            print('  retired %d font page(s) that belong to no shelf' % cur.rowcount)
 
     if conn:
         conn.commit()

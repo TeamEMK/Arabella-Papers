@@ -35,7 +35,7 @@ router.get('/', (req, res) => {
 router.get('/api/items', async (req, res) => {
   try {
     const [rows] = await db.query(
-      `SELECT id, category, name, code
+      `SELECT id, category, sub_category, name, code
          FROM catalogue_items
         WHERE is_active = 1
         ORDER BY category, sort_order, id DESC`);
@@ -47,6 +47,46 @@ router.get('/api/items', async (req, res) => {
   } catch (err) {
     console.error('Public catalogue failed:', err);
     res.status(500).json({ success: false, error: 'Could not load the catalogue just now.' });
+  }
+});
+
+// GET /catalogue/api/fonts — the font library's shelves and its downloads.
+//
+// Four shelves and the bound volume, with what each one says it holds and
+// where its PDF is. The pages themselves come down the ordinary items route
+// above; this is only what the chips and the download buttons need.
+//
+// THE PAGE COUNT IS COUNTED HERE AND THE FONT COUNT IS NOT. A page carries
+// several faces, so how many fonts a shelf holds is something the office
+// counted and typed in; where that is blank the chip falls back to the
+// pages, which this route can say truthfully.
+//
+// A shelf with no link still comes back. The chip has to be there to be
+// browsed - only its download is missing, and the page leaves the button
+// out rather than offering one that goes nowhere.
+router.get('/api/fonts', async (req, res) => {
+  try {
+    const [shelves] = await db.query(
+      'SELECT shelf, label, count_text, pdf_url, sort_order FROM font_library ORDER BY sort_order, label');
+    const [pages] = await db.query(
+      `SELECT sub_category AS shelf, COUNT(*) AS pages
+         FROM catalogue_items
+        WHERE is_active = 1 AND category = 'Fonts' AND sub_category IS NOT NULL
+        GROUP BY sub_category`);
+    const pagesFor = {};
+    for (const row of pages) pagesFor[row.shelf] = row.pages;
+    res.json({
+      success: true,
+      // The bound volume is not a shelf: it is the button at the top, and
+      // putting it in the same list would put a fifth chip on the page.
+      library: shelves.find(s => s.shelf === 'library') || null,
+      shelves: shelves
+        .filter(s => s.shelf !== 'library')
+        .map(s => Object.assign({}, s, { pages: pagesFor[s.label] || 0 })),
+    });
+  } catch (err) {
+    console.error('Font library failed:', err);
+    res.status(500).json({ success: false, error: 'Could not load the font library just now.' });
   }
 });
 

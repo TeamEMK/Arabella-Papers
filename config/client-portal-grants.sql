@@ -38,6 +38,11 @@ GRANT SELECT ON railway.envelope_linear_items TO 'arabella_portal'@'%';
 -- buying prices.
 GRANT SELECT ON railway.stock_items TO 'arabella_portal'@'%';
 
+-- Where the font library's five PDFs are. Read only, and it holds nothing
+-- but a label, a count and a Drive link - see the note on font_library in
+-- config/schema.sql for why these are not in app_settings.
+GRANT SELECT ON railway.font_library TO 'arabella_portal'@'%';
+
 -- Their own account: made at sign-up, read at sign-in, updated for the
 -- code and the password. No DELETE - an account going missing should be a
 -- decision somebody made in the office, not something this code can do.

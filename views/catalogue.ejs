@@ -145,6 +145,80 @@
       color: var(--gold); font-size: 11px; pointer-events: none;
     }
 
+    /* ── the font room ────────────────────────────
+       Fonts is not browsed the way borders and motifs are. A border is
+       picked out of a wall of pictures; a typeface is read, one page at a
+       time, and then the whole book is wanted on the customer's own desk.
+       So this category gets a shelf picker, one page shown large, and the
+       PDF behind every one of them. */
+    .fontroom { padding: 4px 46px 150px; position: relative; z-index: 1; }
+    .fr-top { display: flex; align-items: center; gap: 22px; flex-wrap: wrap;
+              margin: 0 0 22px; }
+    .fr-say { margin: 0; color: var(--dim); font-size: 13.5px; letter-spacing: .04em; }
+    /* The whole library, at the top, where the client asked for it. Filled
+       rather than outlined: it is the one thing on this page that is not a
+       choice between four. */
+    .fr-all {
+      margin-left: auto; display: inline-flex; align-items: center; gap: 10px;
+      background: linear-gradient(180deg, var(--gold-lit), var(--gold));
+      color: #1a1408; text-decoration: none; padding: 12px 22px;
+      font-family: Jost, sans-serif; font-weight: 400; font-size: 11px;
+      letter-spacing: .2em; text-transform: uppercase; border-radius: 2px;
+    }
+    .fr-all:hover { filter: brightness(1.07); }
+    /* display:inline-flex beats the browser's own rule for [hidden], so a
+       button with nowhere to go would have shown anyway - which is the one
+       thing hiding it was for. */
+    .fr-all[hidden], .fr-dl[hidden] { display: none; }
+    .fr-all .wt { opacity: .62; letter-spacing: .1em; text-transform: none; }
+
+    .fr-chips { display: grid; gap: 14px; margin-bottom: 26px;
+                grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+    .fr-chip {
+      background: transparent; border: 1px solid var(--hair); color: #e8e4da;
+      padding: 14px 10px; cursor: pointer; text-align: center; border-radius: 2px;
+      font-family: Jost, sans-serif; font-weight: 300;
+    }
+    .fr-chip .nm { display: block; font-size: 12.5px; letter-spacing: .22em;
+                   text-transform: uppercase; }
+    .fr-chip .ct { display: block; margin-top: 7px; font-size: 10px;
+                   letter-spacing: .18em; text-transform: uppercase; color: var(--dim); }
+    .fr-chip:hover { border-color: var(--gold); }
+    /* The one being read is filled, like the reference: the four chips are a
+       row of choices and the eye should not have to hunt for which is open. */
+    .fr-chip.on { background: linear-gradient(180deg, var(--gold-lit), var(--gold));
+                  border-color: var(--gold); color: #1a1408; }
+    .fr-chip.on .ct { color: rgba(26,20,8,.72); }
+
+    .fr-view { border: 1px solid var(--hair); border-radius: 2px; background: rgba(0,0,0,.18); }
+    .fr-bar { display: flex; align-items: center; gap: 14px; padding: 10px 14px;
+              border-bottom: 1px solid var(--hair); flex-wrap: wrap; }
+    .fr-bar button {
+      background: transparent; border: 1px solid var(--hair); color: #e8e4da;
+      width: 34px; height: 34px; border-radius: 2px; cursor: pointer; font-size: 13px;
+    }
+    .fr-bar button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-lit); }
+    .fr-bar button:disabled { opacity: .3; cursor: default; }
+    .fr-where { font-size: 11.5px; letter-spacing: .14em; color: var(--dim); min-width: 86px; }
+    .fr-dl {
+      margin-left: auto; color: var(--gold-lit); text-decoration: none;
+      border: 1px solid var(--gold); padding: 9px 18px; border-radius: 2px;
+      font-size: 10.5px; letter-spacing: .2em; text-transform: uppercase;
+    }
+    .fr-dl:hover { background: rgba(201,154,59,.12); }
+    /* White, not cream, for the same reason the tiles are: these scans carry
+       their own paper margins and a warm mat drew a second page inside the
+       first. */
+    .fr-page { background: #fdfcf9; padding: 18px; text-align: center; min-height: 320px; }
+    .fr-page img { max-width: 100%; display: block; margin: 0 auto; cursor: zoom-in; }
+    .fr-none { padding: 40px; text-align: center; color: var(--dim); font-size: 13px; }
+
+    @media (max-width: 760px) {
+      .fontroom { padding: 4px 20px 150px; }
+      .fr-all { margin-left: 0; width: 100%; justify-content: center; }
+      .fr-page { padding: 8px; }
+    }
+
     .grid { padding: 10px 46px 150px; display: grid; gap: 26px;
             grid-template-columns: repeat(auto-fill, minmax(218px, 1fr)); }
     .tile { position: relative; cursor: default; }
@@ -463,6 +537,35 @@
     </div>
   </header>
 
+  <%# THE FONT ROOM. Shown in place of the grid when Fonts is the open
+      category and nobody is searching - a search is a question about the
+      whole catalogue and is answered by the grid, as before. %>
+  <section class="fontroom" id="c_fontroom" hidden>
+    <div class="fr-top">
+      <p class="fr-say">Four shelves of type, each one yours to keep.</p>
+      <a class="fr-all" id="fr_all" href="#" target="_blank" rel="noopener" hidden>
+        <i class="fas fa-arrow-down-long"></i>
+        <span>Download the complete font library</span>
+        <span class="wt" id="fr_allwt"></span>
+      </a>
+    </div>
+    <nav class="fr-chips" id="fr_chips"></nav>
+    <div class="fr-view">
+      <div class="fr-bar">
+        <button id="fr_prev" onclick="fr_step(-1)" aria-label="Previous page">
+          <i class="fas fa-chevron-left"></i></button>
+        <button id="fr_next" onclick="fr_step(1)" aria-label="Next page">
+          <i class="fas fa-chevron-right"></i></button>
+        <span class="fr-where" id="fr_where"></span>
+        <a class="fr-dl" id="fr_dl" href="#" target="_blank" rel="noopener" hidden>
+          Download full catalog</a>
+      </div>
+      <div class="fr-page" id="fr_page">
+        <div class="fr-none">Bringing out the type...</div>
+      </div>
+    </div>
+  </section>
+
   <section class="grid" id="c_grid">
     <div class="empty">Bringing out the catalogue...</div>
   </section>
@@ -574,11 +677,125 @@ function c_cats() {
     }).join('');
 }
 
+// ══════════════════════════════════════════════════════
+// THE FONT ROOM
+//
+// The shelves and their downloads come from one small request; the pages
+// themselves are already in c_items, loaded with the rest of the catalogue.
+//
+// The PDFs are NOT served by this app and cannot be: they run from 8MB to
+// 152MB and Vercel will not pass a reply over 4.5MB, so the links point at
+// Drive - see config/schema.sql on font_library.
+// ══════════════════════════════════════════════════════
+var FR_READY = false;      // the shelves have been fetched
+var FR_SHELF = '';         // which one is open, by label
+var FR_PAGE = 0;           // which page of it, from zero
+var FR_SHELVES = [];
+
+function fr_mode() {
+  // Fonts, and no question being asked of the whole catalogue.
+  var on = c_cat === 'Fonts' && !(document.getElementById('c_search').value || '').trim();
+  document.getElementById('c_fontroom').hidden = !on;
+  document.getElementById('c_grid').style.display = on ? 'none' : '';
+  if (on && !FR_READY) fr_boot();
+  return on;
+}
+
+function fr_boot() {
+  FR_READY = true;
+  fetch(BASE + '/api/fonts').then(function (r) { return r.json(); }).then(function (j) {
+    if (!j || !j.success) return;
+    FR_SHELVES = j.shelves || [];
+    var lib = j.library;
+    var all = document.getElementById('fr_all');
+    // A shelf with no link still shows; a BUTTON with no link does not.
+    // Offering a download that goes nowhere is worse than not offering one.
+    if (lib && lib.pdf_url) {
+      all.href = lib.pdf_url;
+      document.getElementById('fr_allwt').textContent = lib.count_text || '';
+      all.hidden = false;
+    }
+    if (!FR_SHELF && FR_SHELVES.length) FR_SHELF = FR_SHELVES[0].label;
+    fr_render();
+  }).catch(function () { FR_READY = false; });
+}
+
+function fr_pages(shelf) {
+  return c_items.filter(function (i) {
+    return i.category === 'Fonts' && i.sub_category === shelf;
+  });
+}
+
+function fr_pick(shelf) {
+  FR_SHELF = shelf;
+  FR_PAGE = 0;
+  fr_render();
+}
+
+function fr_step(by) {
+  var pages = fr_pages(FR_SHELF);
+  FR_PAGE = Math.min(Math.max(FR_PAGE + by, 0), Math.max(pages.length - 1, 0));
+  fr_render();
+}
+
+function fr_render() {
+  document.getElementById('fr_chips').innerHTML = FR_SHELVES.map(function (sh) {
+    // What the office counted, where they counted it. Otherwise the pages,
+    // which is a number this page can stand behind without being told.
+    var pages = fr_pages(sh.label).length;
+    var said = sh.count_text || (pages ? pages + (pages === 1 ? ' page' : ' pages') : '');
+    return '<button class="fr-chip' + (sh.label === FR_SHELF ? ' on' : '') + '"'
+      + ' onclick="fr_pick(\'' + esc(sh.label).replace(/'/g, "&#39;") + '\')">'
+      + '<span class="nm">' + esc(sh.label) + '</span>'
+      + '<span class="ct">' + esc(said) + '</span></button>';
+  }).join('');
+
+  var pages = fr_pages(FR_SHELF);
+  var page = pages[FR_PAGE];
+  var box = document.getElementById('fr_page');
+  if (!page) {
+    box.innerHTML = '<div class="fr-none">This shelf has not been put up yet.</div>';
+  } else {
+    box.innerHTML = '<img src="' + BASE + '/image/' + page.id + '" alt="'
+      + esc(page.name || FR_SHELF) + '" onclick="c_zoom(' + page.id + ')">';
+    // The next page, fetched while this one is being read, so turning the
+    // page does not show a white box first.
+    if (pages[FR_PAGE + 1]) new Image().src = BASE + '/image/' + pages[FR_PAGE + 1].id;
+  }
+  document.getElementById('fr_where').textContent =
+    pages.length ? (FR_PAGE + 1) + ' / ' + pages.length : '';
+  document.getElementById('fr_prev').disabled = FR_PAGE <= 0;
+  document.getElementById('fr_next').disabled = FR_PAGE >= pages.length - 1;
+
+  var count = document.getElementById('c_count');
+  if (count && !document.getElementById('c_fontroom').hidden) {
+    count.textContent = pages.length
+      ? (FR_SHELF + ' · ' + pages.length + (pages.length === 1 ? ' page' : ' pages'))
+      : 'four shelves';
+  }
+
+  var shelf = FR_SHELVES.filter(function (s) { return s.label === FR_SHELF; })[0];
+  var dl = document.getElementById('fr_dl');
+  if (shelf && shelf.pdf_url) { dl.href = shelf.pdf_url; dl.hidden = false; }
+  else dl.hidden = true;
+}
+
+// Arrow keys turn the page, as they would in any reader - but not while
+// somebody is typing in the search box.
+document.addEventListener('keydown', function (e) {
+  if (document.getElementById('c_fontroom').hidden) return;
+  var tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  if (e.key === 'ArrowLeft') fr_step(-1);
+  if (e.key === 'ArrowRight') fr_step(1);
+});
+
 function c_pickCat(cat) {
   c_cat = cat;
   document.getElementById('c_title').textContent = cat || 'All Designs';
   c_cats();
   c_render();
+  if (cat === 'Fonts' && FR_READY) fr_render();
   c_rail(false);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -596,6 +813,16 @@ function c_shown() {
 
 function c_render() {
   var rows = c_shown();
+  // Fonts is read, not browsed - see fr_mode. The count line follows: a
+  // shelf of type is counted in pages, and "40 designs" was never what a
+  // page of forty faces was.
+  if (fr_mode()) {
+    var shelfPages = fr_pages(FR_SHELF).length;
+    document.getElementById('c_count').textContent =
+      shelfPages ? (FR_SHELF + ' · ' + shelfPages + (shelfPages === 1 ? ' page' : ' pages'))
+                 : 'four shelves';
+    return;
+  }
   document.getElementById('c_count').textContent =
     rows.length + (rows.length === 1 ? ' design' : ' designs');
 

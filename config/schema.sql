@@ -170,10 +170,47 @@ CREATE TABLE IF NOT EXISTS catalogue_items (
   -- Taken down without being destroyed: a design pulled from the catalogue is
   -- usually back next season, and the orders that quote its code remain.
   is_active TINYINT(1) DEFAULT 1,
+  -- The shelf WITHIN a category, and so far only Fonts has shelves: Serif,
+  -- Sans Serif, Script and Display & Decorative. The client asked for the
+  -- four to be browsable and downloadable on their own, and a page belongs
+  -- to exactly one of them. Null everywhere else, which is what a category
+  -- with one shelf looks like.
+  sub_category VARCHAR(40) DEFAULT NULL,
   sort_order INT DEFAULT 0,
   created_by INT DEFAULT NULL,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_catalogue_live (is_active, category, sort_order)
+);
+
+-- =============================================
+-- THE FONT LIBRARY'S DOWNLOADS
+--
+-- Four shelves - Serif, Sans Serif, Script, Display & Decorative - and the
+-- bound volume that is all four together. One row each, holding what the
+-- chip says and where the PDF is.
+--
+-- WHY THE LINK IS NOT A FILE HERE. The shelves are 8 to 152MB. Vercel will
+-- not pass a reply bigger than 4.5MB, so a download served by this app is
+-- not a thing that can be built, whatever the button says. They live in
+-- Drive and this table remembers where.
+--
+-- A TABLE RATHER THAN app_settings, although it is the same shape, because
+-- the customer's side has to read it: the portal's database login is granted
+-- these few tables and nothing else, and app_settings is where the office's
+-- own switches live. Granting the customer's login a look at that table to
+-- find a download link is how a settings table quietly becomes public.
+-- =============================================
+CREATE TABLE IF NOT EXISTS font_library (
+  shelf VARCHAR(40) NOT NULL PRIMARY KEY,
+  label VARCHAR(80) NOT NULL,
+  -- What the chip says it holds, as text: "125+ fonts" is a thing the office
+  -- may want to say, and a page carries several faces so this cannot be
+  -- counted from the pages. Empty falls back to the page count.
+  count_text VARCHAR(40) DEFAULT '',
+  pdf_url VARCHAR(500) DEFAULT '',
+  sort_order INT DEFAULT 0,
+  updated_by VARCHAR(150) DEFAULT '',
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 
 -- =============================================

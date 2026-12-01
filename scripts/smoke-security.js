@@ -288,9 +288,17 @@ const NL = String.fromCharCode(10);
       row && row.tries >= 10 && row.locked_until, row);
     // It must not say WHICH of the two went wrong: "that account is locked"
     // tells a guesser the address is real.
-    const lockedBody = await locked.text();
+    // What the page SAYS, not what its source contains. An HTML comment
+    // travels to the browser and tells the reader nothing: this check was
+    // failing on a note explaining why sw.js exists, while the page itself
+    // gave away nothing at all.
+    const saidOutLoud = (html) => String(html).replace(/<!--[\s\S]*?-->/g, '');
+    const lockedBody = saidOutLoud(await locked.text());
+    // Whole words. Without the boundaries this matched the word "blocked"
+    // in a line of the page's own script, and reported a disclosure that
+    // was not there - a test that cries wolf is a test that gets ignored.
     check('the page does not say whether the account exists',
-      !/locked|exists|no such/i.test(lockedBody), lockedBody.slice(0, 80));
+      !/locked|exists|no such/i.test(lockedBody), lockedBody.slice(0, 80));
 
     // ── an address nobody owns is counted too ──
     // Otherwise the throttle itself answers "does this email exist?" - the

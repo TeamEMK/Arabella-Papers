@@ -51,6 +51,9 @@ async function seedAdmin() {
 // Each entry is checked before it is applied, so this is safe to run on every
 // boot and a database that already has the column is left alone.
 const COLUMN_MIGRATIONS = [
+  // Fonts became four shelves - Serif, Sans Serif, Script, Display &
+  // Decorative - after the catalogue had been live for a season.
+  { table: 'catalogue_items', column: 'sub_category', type: 'VARCHAR(40) DEFAULT NULL' },
   // The pricing module grew a rush fee after the quotes table had already
   // been deployed, and CREATE TABLE IF NOT EXISTS does not add a column to a
   // table that is already there.
@@ -324,6 +327,7 @@ const SETTING_SEED = [
   // orders pending against one designer, every one of them for a job finished
   // months before the upload existed. Moved or emptied from Step Settings.
   ['vector_rule_start_date', '2026-10-28'],
+
 ];
 
 /**
@@ -383,6 +387,44 @@ async function seedEnvelopeLinears() {
   return rows.length;
 }
 
+/**
+ * THE FONT LIBRARY'S FIVE DOWNLOADS, put in once.
+ *
+ * Four shelves and the bound volume. The link is empty here and filled in
+ * from the office: the files are 8 to 152MB and live in Drive, because
+ * Vercel will not pass a reply bigger than 4.5MB and so they could never
+ * come out of this app however the button were written.
+ *
+ * The count is text, not a number counted from the pages. A page carries
+ * several faces, so the only figure the office can stand behind is the one
+ * they counted themselves - and "125+" is a thing they may want to say.
+ * Empty means the chip shows how many pages the shelf has, which is at
+ * least true without anybody checking it.
+ *
+ * INSERT IGNORE: the office's own wording and links must survive a boot.
+ */
+const FONT_SHELF_SEED = [
+  ['serif', 'Serif', 1],
+  ['sans-serif', 'Sans Serif', 2],
+  ['script', 'Script', 3],
+  ['display', 'Display & Decorative', 4],
+  // Not a shelf - the whole library in one file, which is the button at the
+  // top of the page. Kept in the same table so one screen edits all five.
+  ['library', 'Complete Font Library', 0],
+];
+
+async function seedFontShelves() {
+  let n = 0;
+  for (const [key, label, order] of FONT_SHELF_SEED) {
+    const [res] = await db.query(
+      'INSERT IGNORE INTO font_library (shelf, label, sort_order, updated_by) VALUES (?, ?, ?, ?)',
+      [key, label, order, 'setup'],
+    );
+    n += res.affectedRows || 0;
+  }
+  return n;
+}
+
 async function seedSettings() {
   let n = 0;
   for (const [name, value] of SETTING_SEED) {
@@ -436,7 +478,7 @@ function fingerprint(sql) {
   // twenty seconds to prove it.
   return crypto.createHash('sha1').update(JSON.stringify([
     statementsFrom(sql), COLUMN_MIGRATIONS, GNA_SEED, ADD_ON_SEED, SETTING_SEED,
-    ENVELOPE_LINEAR_SEED,
+    ENVELOPE_LINEAR_SEED, FONT_SHELF_SEED,
     // A rename moves rows in user_sections and touches nothing in
     // schema.sql, so without it here the build would decide it had already
     // been done and skip the one thing that had not: every grant would
@@ -489,6 +531,7 @@ async function build() {
   const gna = await seedGnaDesigners();
   const addOns = await seedAddOns();
   const settings = await seedSettings();
+  const fontShelves = await seedFontShelves();
   const approvals = await seedApprovalHistory();
   // The PMS step catalogue. Only ever onto an empty table, so the TATs the
   // office fills in from the floor are not pushed back to null on the next
@@ -497,8 +540,8 @@ async function build() {
   // The five Envelope Linears sections and their categories, onto an empty
   // table only - see seedEnvelopeLinears.
   const envelopeLinears = await seedEnvelopeLinears();
-  return { created, admin, columns, renamed, gna, addOns, settings, approvals,
-           pmsSteps, envelopeLinears };
+  return { created, admin, columns, renamed, gna, addOns, settings, fontShelves,
+           approvals, pmsSteps, envelopeLinears };
 }
 
 /**
