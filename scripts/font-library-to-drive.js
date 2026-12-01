@@ -152,6 +152,21 @@ async function connect(live) {
       console.log(`  ${name.slice(0, 44).padEnd(44)} ${mb.padStart(6)} MB  skipped - not one of the five`);
       continue;
     }
+    // GOOGLE WILL NOT SCAN ANYTHING OVER ABOUT 100MB, and what it shows a
+    // browser instead is "Google Drive can't scan this file for viruses.
+    // Download anyway?" - a page the customer has to get past, on the one
+    // button the client asked for by name. curl is handed the bytes either
+    // way, so no quick check catches this; the size does.
+    // scripts/shrink-pdf.py re-cuts a catalogue at a lower resolution, which
+    // took the bound library from 152MB to 50MB with nothing visible lost.
+    //
+    // Said before the upload, and on a dry run too - which is when somebody
+    // would still have time to do something about it.
+    if (fs.statSync(file).size > 100 * 1048576) {
+      console.log(`  ${name.slice(0, 44).padEnd(44)} ${mb.padStart(6)} MB  OVER 100MB - a browser`
+        + ` will be shown Google's "can't scan this file" page first.`);
+      console.log('      Re-cut it:  python scripts/shrink-pdf.py "' + file + '" "<out.pdf>"');
+    }
     if (dry) {
       console.log(`  ${name.slice(0, 44).padEnd(44)} ${mb.padStart(6)} MB  would go to ${shelf}`);
       continue;
