@@ -26,7 +26,7 @@ require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
 const mysql = require('mysql2/promise');
-const { getDriveClient, designFolder } = require('../utils/drive');
+const { getDriveClient, designFolder, vectorFolder } = require('../utils/drive');
 
 // The folder the five live in, inside the folder this app already owns.
 const FOLDER_NAME = 'Arabella Font Library';
@@ -45,8 +45,13 @@ const SHELVES = [
 const shelfOf = (name) => (SHELVES.find(([, re]) => re.test(name)) || [])[0] || '';
 
 async function folderId(drive) {
-  const parent = designFolder();
-  if (!parent) throw new Error('DRIVE_FOLDER_ID is not set.');
+  // Whichever of the app's own folders this machine knows about. A developer
+  // usually has only VECTOR_DRIVE_FOLDER_ID set, and the service account can
+  // write there - it is where the print-ready artwork already goes. The
+  // catalogues get a folder of their own inside it either way, so they do
+  // not sit among the artwork.
+  const parent = designFolder() || vectorFolder();
+  if (!parent) throw new Error('Neither DRIVE_FOLDER_ID nor VECTOR_DRIVE_FOLDER_ID is set.');
   const found = await drive.files.list({
     q: `name = '${FOLDER_NAME}' and '${parent}' in parents`
        + " and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
