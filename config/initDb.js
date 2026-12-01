@@ -410,7 +410,10 @@ const FONT_SHELF_SEED = [
   ['display', 'Display & Decorative', 4],
   // Not a shelf - the whole library in one file, which is the button at the
   // top of the page. Kept in the same table so one screen edits all five.
-  ['library', 'Complete Font Library', 0],
+  //
+  // Named as the client names it, because that is the name on the file they
+  // sent and the name a customer will see land in their downloads folder.
+  ['library', 'Arabella Papers Font Library', 0],
 ];
 
 async function seedFontShelves() {

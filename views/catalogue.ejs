@@ -543,9 +543,11 @@
   <section class="fontroom" id="c_fontroom" hidden>
     <div class="fr-top">
       <p class="fr-say">Four shelves of type, each one yours to keep.</p>
+      <%# The whole library, under the name the client gave the file. The four
+          chips below take a customer to one shelf; this takes the lot. %>
       <a class="fr-all" id="fr_all" href="#" target="_blank" rel="noopener" hidden>
         <i class="fas fa-arrow-down-long"></i>
-        <span>Download the complete font library</span>
+        <span id="fr_allname">Download the complete font library</span>
         <span class="wt" id="fr_allwt"></span>
       </a>
     </div>
@@ -732,6 +734,9 @@ function fr_boot() {
     // Offering a download that goes nowhere is worse than not offering one.
     if (lib && lib.pdf_url) {
       all.href = lib.pdf_url;
+      // Its own name, not a description of it: the file that lands in the
+      // customer's downloads folder is called this.
+      if (lib.label) document.getElementById('fr_allname').textContent = 'Download ' + lib.label;
       document.getElementById('fr_allwt').textContent = lib.count_text || '';
       all.hidden = false;
     }
