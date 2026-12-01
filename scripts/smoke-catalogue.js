@@ -416,6 +416,15 @@ const PNG = Buffer.from(
   check('and leaves the bound library out of the gallery',
     /SKIP_WHOLE_LIBRARY/.test(importer));
 
+  // THE RAIL COUNTS FACES UNDER FONTS, NOT PAGES. "FONTS 154" beside four
+  // shelves holding 497 faces is the very number the client objected to -
+  // and it can only be right if the shelves are fetched when the page
+  // loads, not when somebody happens to open Fonts.
+  check('the rail is told how many faces the shelves hold',
+    /function fr_total\(\)/.test(view) && /counts\.Fonts = faces/.test(view));
+  check('and the shelves are asked for as the page loads',
+    /if \(!FR_READY\) fr_boot\(\);/.test(view));
+
   // The shelves put up for this section come down again: what follows counts
   // what is on the public page, and five font pages would make it lie.
   await db.query("DELETE FROM catalogue_items WHERE category = 'Fonts'");

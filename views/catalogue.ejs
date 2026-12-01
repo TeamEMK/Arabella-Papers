@@ -664,9 +664,27 @@ function c_rail(open) {
   document.getElementById('scrim').classList.toggle('on', open);
 }
 
+// How many faces the four shelves hold between them, where the office has
+// said. Null until the shelves are known, or if any shelf has not been
+// counted - half a count is worse than the page count, which is at least
+// whole.
+function fr_total() {
+  if (!FR_SHELVES.length) return null;
+  var sum = 0;
+  for (var i = 0; i < FR_SHELVES.length; i++) {
+    var n = parseInt(String(FR_SHELVES[i].count_text || '').replace(/[^0-9]/g, ''), 10);
+    if (!n) return null;
+    sum += n;
+  }
+  return sum;
+}
+
 function c_cats() {
   var counts = {};
   c_items.forEach(function (i) { counts[i.category] = (counts[i.category] || 0) + 1; });
+  // Fonts is counted in faces, not in pages - see fr_total.
+  var faces = fr_total();
+  if (faces && counts.Fonts) counts.Fonts = faces;
   var cats = Object.keys(counts).sort();
   document.getElementById('cats').innerHTML =
     [''].concat(cats).map(function (c) {
@@ -693,6 +711,8 @@ var FR_PAGE = 0;           // which page of it, from zero
 var FR_SHELVES = [];
 
 function fr_mode() {
+  // The shelves are already on their way: they are asked for when the page
+  // loads, because the rail needs the count too.
   // Fonts, and no question being asked of the whole catalogue.
   var on = c_cat === 'Fonts' && !(document.getElementById('c_search').value || '').trim();
   document.getElementById('c_fontroom').hidden = !on;
@@ -716,6 +736,9 @@ function fr_boot() {
       all.hidden = false;
     }
     if (!FR_SHELF && FR_SHELVES.length) FR_SHELF = FR_SHELVES[0].label;
+    // The rail was drawn before this answer arrived and is counting pages
+    // under Fonts until it is drawn again.
+    c_cats();
     fr_render();
   }).catch(function () { FR_READY = false; });
 }
@@ -997,6 +1020,10 @@ async function c_send() {
     c_items = json.data || [];
     c_cats();
     c_render();
+    // The shelves are asked for here rather than when Fonts is opened: the
+    // rail says how much is in that room, and for Fonts that is faces, not
+    // pages. One small request, no pictures in it.
+    if (!FR_READY) fr_boot();
   } catch (e) {
     document.getElementById('c_grid').innerHTML =
       '<div class="empty">Could not bring out the catalogue just now.</div>';
