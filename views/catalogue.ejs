@@ -114,14 +114,6 @@
     }
     .titlewrap { min-width: 0; }
     .underline { height: 1px; background: var(--gold); width: 92px; margin-top: 16px; opacity: .8; }
-    .countline {
-      font-family: 'Cormorant Garamond', serif; font-style: italic;
-      font-size: 20px; color: var(--dim); padding-bottom: 10px; white-space: nowrap;
-    }
-    .countline::before {
-      content: ''; display: inline-block; width: 46px; height: 1px;
-      background: var(--hair); vertical-align: middle; margin-right: 18px;
-    }
     .search { margin-left: auto; position: relative; min-width: 330px; padding-bottom: 6px; }
     .kbd {
       position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
@@ -524,8 +516,6 @@
       .masthead { padding: 26px 20px 20px; }
       .grid { padding: 6px 20px 150px; }
       .masthead h2 { font-size: 38px; }
-      .countline { font-size: 16px; }
-      .countline::before { display: none; }
       .search { min-width: 100%; margin-left: 0; order: 4; }
     }
   </style>
@@ -645,7 +635,11 @@
       <h2 class="serif" id="c_title">All Designs</h2>
       <div class="underline"></div>
     </div>
-    <div class="countline" id="c_count"></div>
+    <%# THE COUNT BESIDE THE TITLE IS GONE, at the client's request, from
+        every category - it said "Script · 73 pages" over a shelf whose
+        pages are right there to scroll, and "213 designs" over a grid of
+        them. The rail already says how much is in each room, which is
+        where somebody looks before opening one rather than after. %>
     <div class="search">
       <span class="ring"><i class="fas fa-magnifying-glass"></i></span>
       <input type="search" id="c_search" placeholder="Search designs, codes..." oninput="c_render()" autocomplete="off">
@@ -942,12 +936,6 @@ function fr_mark() {
   var next = document.getElementById('fr_next');
   if (prev) prev.disabled = FR_PAGE <= 0;
   if (next) next.disabled = FR_PAGE >= pages.length - 1;
-  var count = document.getElementById('c_count');
-  if (count && !document.getElementById('c_fontroom').hidden) {
-    count.textContent = pages.length
-      ? (FR_SHELF + ' · ' + pages.length + (pages.length === 1 ? ' page' : ' pages'))
-      : 'four shelves';
-  }
 }
 
 /**
@@ -1063,18 +1051,8 @@ function c_shown() {
 
 function c_render() {
   var rows = c_shown();
-  // Fonts is read, not browsed - see fr_mode. The count line follows: a
-  // shelf of type is counted in pages, and "40 designs" was never what a
-  // page of forty faces was.
-  if (fr_mode()) {
-    var shelfPages = fr_pages(FR_SHELF).length;
-    document.getElementById('c_count').textContent =
-      shelfPages ? (FR_SHELF + ' · ' + shelfPages + (shelfPages === 1 ? ' page' : ' pages'))
-                 : 'four shelves';
-    return;
-  }
-  document.getElementById('c_count').textContent =
-    rows.length + (rows.length === 1 ? ' design' : ' designs');
+  // Fonts is read, not browsed - see fr_mode.
+  if (fr_mode()) return;
 
   var grid = document.getElementById('c_grid');
   if (!rows.length) {
