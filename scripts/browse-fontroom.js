@@ -94,7 +94,9 @@ const freePort = () => new Promise((res, rej) => {
   const db = require(path.join(ROOT, 'config/db.js'));
 
   // Two shelves with pages on them, and a third left empty on purpose.
-  const shelfPages = { Serif: 3, Script: 2, 'Sans Serif': 0 };
+  // Serif is deliberately taller than one screen: a reel that fetches all
+  // of its pages at once looks fine with three.
+  const shelfPages = { Serif: 12, Script: 2, 'Sans Serif': 0 };
   let order = 0;
   for (const [shelf, n] of Object.entries(shelfPages)) {
     for (let i = 1; i <= n; i++) {
@@ -200,33 +202,50 @@ const freePort = () => new Promise((res, rej) => {
     check('the four shelves are offered',
       (await ev("document.querySelectorAll('.fr-chip').length")) === 4);
     check('and the first one is open at its first page',
-      await ev("!document.getElementById('fr_img').hidden")
-      && /^1 \/ 3/.test(await ev("document.getElementById('fr_where').textContent")),
+      (await ev("document.querySelectorAll('.fr-sheet').length")) === 12
+      && /^1 \/ 12/.test(await ev("document.getElementById('fr_where').textContent")),
       await ev("document.getElementById('fr_where').textContent"));
     // The rail counts faces where the office has counted them, pages where
     // they have not - and here only two shelves carry a figure.
     check('the rail falls back to pages when a shelf has no figure',
-      (await ev("[].slice.call(document.querySelectorAll('.cat')).filter(function(b){return /FONTS/i.test(b.textContent)})[0].textContent.replace(/\\D/g,'')")) === '5',
+      (await ev("[].slice.call(document.querySelectorAll('.cat')).filter(function(b){return /FONTS/i.test(b.textContent)})[0].textContent.replace(/\\D/g,'')")) === '14',
       await ev("[].slice.call(document.querySelectorAll('.cat')).filter(function(b){return /FONTS/i.test(b.textContent)})[0].textContent"));
 
-    console.log(NL + 'Turning the page');
-    const first = await ev("document.getElementById('fr_img').src");
+    // ── ONE SCROLL, NOT FORTY CLICKS ──
+    //
+    // The client's words: "instead of click on the arrow again and again to
+    // move to next page, cant we have one full pdf that we can just scroll".
+    // So the whole shelf is laid out at once - and the only way that is
+    // affordable is for the browser to fetch each page as it nears it.
+    console.log(NL + 'The whole shelf, in one scroll');
+    check('every page of the shelf is there to scroll through',
+      (await ev("document.querySelectorAll('.fr-sheet img').length")) === 12);
+    check('each one is fetched only as it comes near',
+      await ev("[].slice.call(document.querySelectorAll('.fr-sheet img'))"
+        + ".every(function(i){return i.getAttribute('loading') === 'lazy';})"));
+    // THE NUMBER THAT MATTERS: the last page of a 73-page shelf must not be
+    // on the wire while somebody is reading the first.
+    const loadedAtFirst = await ev(
+      "[].slice.call(document.querySelectorAll('.fr-sheet img'))"
+      + ".filter(function(i){return i.complete && i.naturalWidth > 0;}).length");
+    check('so the pages far down have not been fetched yet',
+      loadedAtFirst < 12, { loaded: loadedAtFirst, of: 12 });
+
+    console.log(NL + 'The counter follows the reader');
+    await ev("document.getElementById('fr_sheet_7').scrollIntoView({block:'center'})");
+    await sleep(900);
+    check('scrolling to the eighth page says so',
+      /^8 \/ 12/.test(await ev("document.getElementById('fr_where').textContent")),
+      await ev("document.getElementById('fr_where').textContent"));
+    check('and the bar came with it',
+      (await ev("getComputedStyle(document.querySelector('.fr-bar')).position")) === 'sticky');
+    // The arrows still work for somebody who wants them - they scroll now
+    // rather than swapping a picture.
     await ev('fr_step(1)');
-    const midway = await ev("!document.getElementById('fr_img').hidden");
-    // THE WHOLE POINT OF THE SWAP: the frame is never empty.
-    check('the page already open stays up while the next one loads', midway === true);
-    for (let i = 0; i < 40; i++) {
-      if ((await ev("document.getElementById('fr_img').src")) !== first) break;
-      await sleep(200);
-    }
-    check('and then the next page is up',
-      (await ev("document.getElementById('fr_img').src")) !== first);
-    check('the counter followed it',
-      /^2 \/ 3/.test(await ev("document.getElementById('fr_where').textContent")));
-    check('the waiting bar has stopped',
-      !(await ev("document.querySelector('.fr-view').classList.contains('busy')")));
-    check('and it is still one picture, re-pointed',
-      (await ev("document.querySelectorAll('.fr-page img').length")) === 1);
+    await sleep(900);
+    check('the arrow still moves a page on',
+      /^9 \/ 12/.test(await ev("document.getElementById('fr_where').textContent")),
+      await ev("document.getElementById('fr_where').textContent"));
 
     console.log(NL + 'The downloads');
     check('the whole library has somewhere to go',
@@ -254,7 +273,7 @@ const freePort = () => new Promise((res, rej) => {
 
     console.log(NL + 'A shelf with no file is still browsable');
     await ev("fr_pick('Script')");
-    await sleep(1200);
+    await sleep(1400);
     check('it opens', (await ev("document.querySelector('.fr-chip.on span').textContent")) === 'Script');
     check('at its first page',
       /^1 \/ 2/.test(await ev("document.getElementById('fr_where').textContent")));
@@ -268,8 +287,8 @@ const freePort = () => new Promise((res, rej) => {
     check('the frame explains itself',
       /not been put up/i.test(await ev("document.getElementById('fr_none').textContent")),
       await ev("document.getElementById('fr_none').textContent"));
-    check('and no empty picture is left behind',
-      await ev("document.getElementById('fr_img').hidden === true"));
+    check('and no empty sheets are left behind',
+      (await ev("document.querySelectorAll('.fr-sheet').length")) === 0);
 
     // ── THE DAY THIS SHIPS ──
     //
@@ -290,7 +309,7 @@ const freePort = () => new Promise((res, rej) => {
       await ev("document.getElementById('c_fontroom').hidden === true")
       && await ev("document.getElementById('c_grid').style.display !== 'none'"));
     check('and the pages are still on the page',
-      (await ev("document.querySelectorAll('#c_grid .tile').length")) === 5,
+      (await ev("document.querySelectorAll('#c_grid .tile').length")) === 14,
       await ev("document.querySelectorAll('#c_grid .tile').length"));
 
     console.log(NL + 'Nothing shouted');

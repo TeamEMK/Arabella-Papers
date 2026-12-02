@@ -209,8 +209,23 @@
     /* White, not cream, for the same reason the tiles are: these scans carry
        their own paper margins and a warm mat drew a second page inside the
        first. */
-    .fr-page { background: #fdfcf9; padding: 18px; text-align: center; min-height: 320px; }
-    .fr-page img { max-width: 100%; display: block; margin: 0 auto; cursor: zoom-in; }
+    .fr-reel { background: #fdfcf9; padding: 18px; text-align: center; min-height: 320px; }
+    .fr-sheet { margin: 0 auto 18px; max-width: 980px; position: relative; }
+    .fr-sheet:last-child { margin-bottom: 0; }
+    .fr-sheet img {
+      width: 100%; display: block; cursor: zoom-in;
+      /* The page's own shape, held before the picture arrives, so forty
+         empty frames do not collapse into nothing and then shove the page
+         down as each one lands. */
+      aspect-ratio: 612 / 792; background: #f2efe8;
+    }
+    /* Which page this is, in the margin, for somebody who wants to quote one.
+       Quiet: it is a label on a book, not a caption. */
+    .fr-sheet .no {
+      position: absolute; top: 8px; right: -46px; width: 38px; text-align: right;
+      font-size: 10.5px; letter-spacing: .1em; color: #b9b2a1;
+    }
+    @media (max-width: 1180px) { .fr-sheet .no { display: none; } }
     .fr-none { padding: 40px; text-align: center; color: var(--dim); font-size: 13px; }
 
     /* ── movement ──────────────────────────────────
@@ -288,6 +303,12 @@
     .fr-where { transition: opacity .2s ease; }
 
     .fr-view { position: relative; }
+    /* The bar stays with the reader as the shelf scrolls past: which page
+       they are on, and the download, without scrolling back up for it. */
+    .fr-bar {
+      position: sticky; top: 0; z-index: 3;
+      background: #15171a; border-radius: 2px 2px 0 0;
+    }
     .fr-view::before {
       content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px;
       background: linear-gradient(90deg, transparent, var(--gold-lit), transparent);
@@ -295,20 +316,20 @@
     }
     .fr-view.busy::before { opacity: 1; animation: fr-wait 1.1s linear infinite; }
 
-    .fr-page img { animation: fr-page-in .42s ease; transition: opacity .2s ease; }
-    /* The page already open stays up while the next one is fetched. A white
-       box between two pages makes a 400KB download feel like a fault. */
-    .fr-view.busy .fr-page img { opacity: .45; }
+    /* Each page fades in as it lands, rather than snapping in and jolting
+       the column somebody is reading. */
+    .fr-sheet img { opacity: 0; transition: opacity .35s ease; }
+    .fr-sheet img.in { opacity: 1; }
 
     /* Somebody who has asked their machine to stop moving things gets a page
        that does not move. Every rule above is undone here, not softened. */
     @media (prefers-reduced-motion: reduce) {
-      .fr-top, .fr-chips, .fr-view, .fr-chip, .fr-page img { animation: none !important; }
-      .fr-chip, .fr-all, .fr-dl, .fr-dl::before, .fr-bar button, .fr-page img { transition: none !important; }
+      .fr-top, .fr-chips, .fr-view, .fr-chip { animation: none !important; }
+      .fr-chip, .fr-all, .fr-dl, .fr-dl::before, .fr-bar button { transition: none !important; }
       .fr-all::after { display: none; }
       .fr-chip:hover, .fr-all:hover { transform: none; }
       .fr-view.busy::before { animation: none; opacity: 1; width: 100%; }
-      .fr-view.busy .fr-page img { opacity: 1; }
+      .fr-sheet img { opacity: 1 !important; transition: none !important; }
     }
 
     @media (max-width: 760px) {
@@ -660,12 +681,12 @@
         <a class="fr-dl" id="fr_dl" href="#" target="_blank" rel="noopener" hidden>
           Download full catalog</a>
       </div>
-      <%# ONE picture that gets a new source, not a new picture each time.
-          Replacing the element emptied the frame for as long as the next
-          page took to arrive, which on a 400KB scan is long enough to read
-          as a fault. %>
-      <div class="fr-page" id="fr_page">
-        <img id="fr_img" alt="" hidden onclick="fr_zoom()">
+      <%# THE WHOLE SHELF, ONE SCROLL. It used to be a page at a time with
+          an arrow, and the client asked the obvious question: why am I
+          clicking? Every page of the shelf is laid out here and the
+          browser fetches each one as it comes near - so a 40-page book
+          costs one page's worth of waiting, not forty. %>
+      <div class="fr-reel" id="fr_reel">
         <div class="fr-none" id="fr_none">Bringing out the type...</div>
       </div>
     </div>
@@ -819,8 +840,7 @@ function c_cats() {
 // ══════════════════════════════════════════════════════
 var FR_READY = false;      // the shelves have been fetched
 var FR_SHELF = '';         // which one is open, by label
-var FR_PAGE = 0;           // which page of it, from zero
-var FR_WAY = 1;            // which way the last turn went, for the movement
+var FR_PAGE = 0;           // which page of it is being read, from zero
 var FR_SHELVES = [];
 
 // Are there shelves to read at all?
@@ -886,72 +906,108 @@ function fr_pick(shelf) {
   if (shelf === FR_SHELF) return;
   FR_SHELF = shelf;
   FR_PAGE = 0;
-  FR_WAY = 1;
   fr_render();
-}
-
-function fr_step(by) {
-  var pages = fr_pages(FR_SHELF);
-  var was = FR_PAGE;
-  FR_PAGE = Math.min(Math.max(FR_PAGE + by, 0), Math.max(pages.length - 1, 0));
-  if (FR_PAGE === was) return;
-  // Which way the page travels, so turning forward and turning back do not
-  // look like the same movement.
-  FR_WAY = by > 0 ? 1 : -1;
-  fr_render();
-}
-
-// The page being read, for the lightbox - the picture is swapped in place
-// now, so the id is held here rather than read off the element.
-function fr_zoom() {
-  var page = fr_pages(FR_SHELF)[FR_PAGE];
-  if (page) c_zoom(page.id);
+  // Back to the top of the room: a reader who was forty pages into Serif
+  // should not land forty pages into Script.
+  var room = document.getElementById('c_fontroom');
+  if (room) window.scrollTo({ top: room.offsetTop - 10, behavior: 'smooth' });
 }
 
 /**
- * Put a page up, keeping the one already there until the new one has
- * arrived.
+ * Jump to a page, which is now a scroll rather than a swap.
  *
- * The scans are about 400KB each. Pointing the visible picture straight at
- * the next source blanks the frame while it loads; loading it to one side
- * first means the reader never shows an empty page, only a dimmed one with
- * the bar running.
+ * The arrows are still here for the keyboard and for somebody stepping
+ * through one page at a time - but nobody has to use them any more, which
+ * is what the client asked for.
  */
-function fr_show(page) {
-  var img = document.getElementById('fr_img');
-  var none = document.getElementById('fr_none');
-  var view = document.querySelector('.fr-view');
-  if (!page) {
-    img.hidden = true;
-    none.hidden = false;
-    none.textContent = 'This shelf has not been put up yet.';
-    view.classList.remove('busy');
+function fr_step(by) {
+  var pages = fr_pages(FR_SHELF);
+  var want = Math.min(Math.max(FR_PAGE + by, 0), Math.max(pages.length - 1, 0));
+  var sheet = document.getElementById('fr_sheet_' + want);
+  if (!sheet) return;
+  FR_PAGE = want;
+  fr_mark();
+  // Under the bar, not behind it.
+  var top = sheet.getBoundingClientRect().top + window.pageYOffset
+    - (document.querySelector('.fr-bar').offsetHeight + 10);
+  window.scrollTo({ top: top, behavior: 'smooth' });
+}
+
+/** Say which page is being read. */
+function fr_mark() {
+  var pages = fr_pages(FR_SHELF);
+  var where = document.getElementById('fr_where');
+  if (where) where.textContent = pages.length ? (FR_PAGE + 1) + ' / ' + pages.length : '';
+  var prev = document.getElementById('fr_prev');
+  var next = document.getElementById('fr_next');
+  if (prev) prev.disabled = FR_PAGE <= 0;
+  if (next) next.disabled = FR_PAGE >= pages.length - 1;
+  var count = document.getElementById('c_count');
+  if (count && !document.getElementById('c_fontroom').hidden) {
+    count.textContent = pages.length
+      ? (FR_SHELF + ' · ' + pages.length + (pages.length === 1 ? ' page' : ' pages'))
+      : 'four shelves';
+  }
+}
+
+/**
+ * Lay the whole shelf out, and let the browser fetch each page as it nears.
+ *
+ * loading="lazy" is the whole trick: the Script shelf is 73 pages at about
+ * 400KB each, and without it opening that shelf would pull down 29MB before
+ * showing anything. With it, a reader pays for the pages they actually
+ * scroll past.
+ */
+function fr_lay() {
+  var pages = fr_pages(FR_SHELF);
+  var reel = document.getElementById('fr_reel');
+  if (!pages.length) {
+    reel.innerHTML = '<div class="fr-none" id="fr_none">'
+      + 'This shelf has not been put up yet.</div>';
+    fr_mark();
     return;
   }
-  var url = BASE + '/image/' + page.id;
-  if (img.getAttribute('src') === url) return;
-  view.classList.add('busy');
-  var loading = new Image();
-  loading.onload = function () {
-    img.src = url;
-    img.alt = page.name || FR_SHELF;
-    img.hidden = false;
-    none.hidden = true;
-    view.classList.remove('busy');
-    // The animation is replayed by hand: the element is the same one, so
-    // the browser has no reason to run it again on its own.
-    img.style.setProperty('--fr-from', (FR_WAY >= 0 ? 16 : -16) + 'px');
-    img.style.animation = 'none';
-    void img.offsetWidth;
-    img.style.animation = '';
-  };
-  loading.onerror = function () {
-    view.classList.remove('busy');
-    img.hidden = true;
-    none.hidden = false;
-    none.textContent = 'That page could not be brought out just now.';
-  };
-  loading.src = url;
+  reel.innerHTML = pages.map(function (page, i) {
+    return '<figure class="fr-sheet" id="fr_sheet_' + i + '" data-page="' + i + '">'
+      + '<img loading="lazy" src="' + BASE + '/image/' + page.id + '"'
+      + ' alt="' + esc(page.name || FR_SHELF) + '"'
+      + ' onload="this.classList.add(\'in\')"'
+      + ' onclick="c_zoom(' + page.id + ')">'
+      + '<figcaption class="no">' + (i + 1) + '</figcaption>'
+      + '</figure>';
+  }).join('');
+  // A picture already in the browser's cache can finish loading before this
+  // runs, and then its onload has already gone by.
+  Array.prototype.forEach.call(reel.querySelectorAll('img'), function (img) {
+    if (img.complete) img.classList.add('in');
+  });
+  fr_watch(reel);
+  fr_mark();
+}
+
+/**
+ * Keep the counter honest while somebody scrolls.
+ *
+ * The margins pull the watched band down to a thin strip across the middle
+ * of the screen, so the page the reader is actually looking at is the one
+ * that counts - not whichever corner happens to be on screen.
+ */
+var FR_EYE = null;
+function fr_watch(reel) {
+  if (FR_EYE) FR_EYE.disconnect();
+  if (!window.IntersectionObserver) return;
+  FR_EYE = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      var n = Number(e.target.getAttribute('data-page'));
+      if (n === FR_PAGE) return;
+      FR_PAGE = n;
+      fr_mark();
+    });
+  }, { rootMargin: '-45% 0px -45% 0px', threshold: 0 });
+  Array.prototype.forEach.call(reel.querySelectorAll('.fr-sheet'), function (s) {
+    FR_EYE.observe(s);
+  });
 }
 
 function fr_render() {
@@ -966,23 +1022,7 @@ function fr_render() {
       + '<span class="ct">' + esc(said) + '</span></button>';
   }).join('');
 
-  var pages = fr_pages(FR_SHELF);
-  var page = pages[FR_PAGE];
-  fr_show(page);
-  // The next page, fetched while this one is being read, so turning forward
-  // - which is what nearly everybody does - is instant.
-  if (page && pages[FR_PAGE + 1]) new Image().src = BASE + '/image/' + pages[FR_PAGE + 1].id;
-  document.getElementById('fr_where').textContent =
-    pages.length ? (FR_PAGE + 1) + ' / ' + pages.length : '';
-  document.getElementById('fr_prev').disabled = FR_PAGE <= 0;
-  document.getElementById('fr_next').disabled = FR_PAGE >= pages.length - 1;
-
-  var count = document.getElementById('c_count');
-  if (count && !document.getElementById('c_fontroom').hidden) {
-    count.textContent = pages.length
-      ? (FR_SHELF + ' · ' + pages.length + (pages.length === 1 ? ' page' : ' pages'))
-      : 'four shelves';
-  }
+  fr_lay();
 
   var shelf = FR_SHELVES.filter(function (s) { return s.label === FR_SHELF; })[0];
   var dl = document.getElementById('fr_dl');
