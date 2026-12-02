@@ -56,7 +56,11 @@ function fromCc(r) {
     email: text(r.email, 255),
     website: text(r.website, 400),
     status: 'Prospect',
-    lead_source: 'Carlson Craft List',
+    // The office asked for the competitor's name to come off the screens on
+    // 2 December, and this one is read out on the Prospects board under
+    // "Lead from". Nothing on live carried it yet - the label changes for
+    // the rows made from here on and leaves no two names for one list.
+    lead_source: 'Bella Papers List',
     outreach_note: text(r.remark, 2000),
     comments: text(r.notes, 2000),
   };

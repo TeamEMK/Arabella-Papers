@@ -679,7 +679,7 @@
               r.phone, r.email, r.website, r.store_type,
               r.status || '', r.remark || '', r.notes];
     });
-    downloadXlsx('CC Prospects' + (PICKED ? ' - ' + PICKED : ''), cols, rows, btn);
+    downloadXlsx('Bella Papers Prospects' + (PICKED ? ' - ' + PICKED : ''), cols, rows, btn);
   };
 
   // ── THE ROOM'S OWN INDEX ──
@@ -690,9 +690,14 @@
   var ROOMS = [
     {
       id: 'cc',
-      name: 'CC Prospects',
+      // "Prospects", not "CC Prospects", and no competitor's name in the
+      // note: the office asked for both on 2 December. The id stays 'cc'
+      // because it is what the route, the table and every function in this
+      // file are named after - renaming those would be a migration for the
+      // sake of a label.
+      name: 'Prospects',
       icon: 'fa-store',
-      note: 'Carlson Craft retailers — the fifty states, their regions and every shop in them.',
+      note: 'The fifty states, their regions and every shop in them.',
       open: function () { cc_boot(); },
     },
   ];

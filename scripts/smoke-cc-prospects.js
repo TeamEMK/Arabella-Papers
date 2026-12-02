@@ -398,7 +398,7 @@ const check = (name, ok, extra) => {
   check('and the email, which is the point of working it at all',
     pr && pr.email === 'hi@marlowe.example', pr);
   check('it says where the name came from',
-    pr && pr.lead_source === 'Carlson Craft List', pr);
+    pr && pr.lead_source === 'Bella Papers List', pr);
   check('and the shop is still on this list too',
     (await db.query('SELECT COUNT(*) n FROM cc_prospects'))[0][0].n === rows.length);
 
@@ -540,8 +540,14 @@ const check = (name, ok, extra) => {
     /'cc-prospects': 'bella-papers'/.test(indexRoute) && /redirect\(301/.test(indexRoute));
   check('the room opens on an index, not on seven thousand shops',
     /id="bp_home"/.test(view) && /<div id="cc_board" hidden>/.test(view));
-  check('with CC Prospects as a line in it',
-    /ROOMS = \[/.test(view) && /name: 'CC Prospects'/.test(view));
+  check('with Prospects as a line in it',
+    /ROOMS = \[/.test(view) && /name: 'Prospects'/.test(view));
+  // THE COMPETITOR'S NAME IS OFF THE SCREENS, asked for on 2 December. It
+  // stays in the code's own comments - that is where it belongs, because
+  // somebody reading this file in a year has to know what the list is.
+  check('and no competitor named on the page',
+    !/Carlson Craft/.test(view.replace(/<%#[\s\S]*?%>/g, '')
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')));
   // The board counts every shop in the country; opening the room should not
   // pay for that, so it is fetched on the click and nowhere else.
   check('and the shops are only fetched once that line is pressed',
