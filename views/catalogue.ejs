@@ -776,12 +776,19 @@ function c_rail(open) {
 function fr_total() {
   if (!FR_SHELVES.length) return null;
   var sum = 0;
+  var about = false;
   for (var i = 0; i < FR_SHELVES.length; i++) {
-    var n = parseInt(String(FR_SHELVES[i].count_text || '').replace(/[^0-9]/g, ''), 10);
+    var said = String(FR_SHELVES[i].count_text || '');
+    var n = parseInt(said.replace(/[^0-9]/g, ''), 10);
     if (!n) return null;
+    // The office writes "195+ fonts" because the shelf holds at least that
+    // many. A total of four such figures is also an at-least, and dropping
+    // the plus in the rail would turn four careful figures into one exact
+    // one that nobody counted.
+    if (said.indexOf('+') > -1) about = true;
     sum += n;
   }
-  return sum;
+  return sum + (about ? '+' : '');
 }
 
 function c_cats() {
