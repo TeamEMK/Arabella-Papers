@@ -51,6 +51,9 @@ async function seedAdmin() {
 // Each entry is checked before it is applied, so this is safe to run on every
 // boot and a database that already has the column is left alone.
 const COLUMN_MIGRATIONS = [
+  // Sagar's "US$ 50 additional shipping fees" box, added to the staff
+  // calculator after pricing_quotes had already been deployed.
+  { table: 'pricing_quotes', column: 'extra_charge', type: 'DECIMAL(18,2) DEFAULT 0' },
   // Fonts became four shelves - Serif, Sans Serif, Script, Display &
   // Decorative - after the catalogue had been live for a season.
   { table: 'catalogue_items', column: 'sub_category', type: 'VARCHAR(40) DEFAULT NULL' },

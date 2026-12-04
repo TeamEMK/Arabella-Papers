@@ -91,6 +91,12 @@
 
   ArabellaPricing.mount(document.getElementById('pricing'), {
     rates: window.ArabellaPricingRates,
+    // Module 5, from Sagar on 4 December: the itemised cost-summary layout
+    // for the staff calculator (one column of totals, the full summary
+    // beside it) only draws when premium is on - his own demo page turns it
+    // on for exactly this reason. Off, this screen looked like the bare one
+    // meant for an MIS with no styling of its own.
+    premium: true,
     saveLabel: 'Save quote',
     onSave: async function (quote) {
       var orderId = (document.getElementById('pr_orderId').value || '').trim();
@@ -108,6 +114,12 @@
             // server work out a smaller balance than the screen showed and
             // refuse every rush job as tampered with.
             rushFee: quote.result.rushFeePercent || 0,
+            // Sagar's "US$ 50 additional shipping fees" box - a flat amount,
+            // not a rate-list line, so it rides along the same way the rush
+            // fee does: left out, the server's recomputed balance would be
+            // $50 short of the screen's and every ticked quote refused as
+            // tampered with.
+            extraCharge: quote.result.extraCharge || 0,
             items: quote.order.items,
             // Sent so the server can check its own sum against them. It
             // prices the items again from scratch and refuses the lot if the
@@ -118,6 +130,7 @@
               baseDiscount: quote.result.baseDiscountAmount,
               additionalDiscount: quote.result.additionalDiscountAmount,
               rushFee: quote.result.rushFeeAmount || 0,
+              extraCharge: quote.result.extraCharge || 0,
             },
           }),
         });

@@ -154,9 +154,10 @@
             '<label class="apc-field apc-wide"><span>' + (isCustomer ? "Your name" : "Customer name") + '</span><input type="text" data-n="customer" autocomplete="off"></label>' +
             (isCustomer ? "" :
             '<label class="apc-field"><span>Additional discount (%)</span><input type="number" data-n="addDisc" min="0" max="100" step="any" inputmode="decimal"></label>' +
+            '<label class="apc-check"><input type="checkbox" data-n="extra50"><span>Add US$ 50 additional shipping fees</span></label>' +
             '<label class="apc-field"><span>Additional rush fee (%)</span><input type="number" data-n="rush" min="0" max="100" step="any" inputmode="decimal"></label>') +
           "</div>" +
-          (rates.baseDiscount > 0 && !isCustomer ? '<p class="apc-hint">A base discount of ' + n(rates.baseDiscount) + "% is taken off every quote after the total, then any additional discount. A rush fee is added on the discounted amount.</p>" : "") +
+          (rates.baseDiscount > 0 && !isCustomer ? '<p class="apc-hint">A base discount of ' + n(rates.baseDiscount) + "% is taken off every quote after the total, then any additional discount. A rush fee is added on the discounted amount, and the US$ 50 additional shipping fees (when ticked) are added at the end.</p>" : "") +
         "</section>" +
         '<div class="apc-cols">' +
           '<div class="apc-col">' + LEFT.map(panelHtml).join("") + "</div>" +
@@ -169,16 +170,26 @@
         '<section class="apc-panel apc-quote" aria-live="polite">' +
           '<button type="submit" class="apc-btn1">' + (isCustomer ? "Calculate estimate" : "Calculate quote") + "</button>" +
           '<div data-r="result" hidden>' +
-            (isPremium ? '<div class="apc-estimate"><h3 class="apc-estimate-title">Cost summary</h3><p class="apc-estimate-for" data-r="for"></p>' +
-              '<ol class="apc-sumlines" data-r="lines"></ol></div>' : "") +
-            '<div class="apc-quote-grid">' +
-              '<dl class="apc-totals" data-r="totals"></dl>' +
-              '<div><label class="apc-summary-label"' + (isPremium ? " hidden" : "") + '>Summary to send<textarea class="apc-summary" data-r="summary" readonly rows="12"></textarea></label>' +
-                '<div class="apc-row"><button type="button" class="apc-btn2" data-a="copy">Copy summary</button>' +
-                  (isPremium ? '<button type="button" class="apc-btn2" data-a="print">Print or save as PDF</button>' : "") +
-                  (opts.onSave ? '<button type="button" class="apc-btn2" data-a="save">' + esc(opts.saveLabel || "Save quote") + "</button>" : "") +
-                '</div><p class="apc-hint" data-r="saved" hidden></p></div>' +
-            "</div>" +
+            (isPremium && !isCustomer
+              // Staff / MIS calculator: totals on the left, the full summary to send on the right.
+              ? '<div class="apc-quote-grid apc-staff-grid">' +
+                  '<dl class="apc-totals" data-r="totals"></dl>' +
+                  '<div><label class="apc-summary-label">Summary to send<textarea class="apc-summary" data-r="summary" readonly rows="12"></textarea></label>' +
+                    '<div class="apc-row"><button type="button" class="apc-btn2" data-a="copy">Copy summary</button>' +
+                      (opts.onSave ? '<button type="button" class="apc-btn2" data-a="save">' + esc(opts.saveLabel || "Save quote") + "</button>" : "") +
+                      '<button type="button" class="apc-btn2" data-a="print">Print or save as PDF</button>' +
+                    '</div><p class="apc-hint" data-r="saved" hidden></p></div>' +
+                "</div>"
+              : (isPremium ? '<div class="apc-estimate"><h3 class="apc-estimate-title">Cost summary</h3><p class="apc-estimate-for" data-r="for"></p>' +
+                  '<ol class="apc-sumlines" data-r="lines"></ol></div>' : "") +
+                '<div class="apc-quote-grid">' +
+                  '<dl class="apc-totals" data-r="totals"></dl>' +
+                  '<div><label class="apc-summary-label"' + (isPremium ? " hidden" : "") + '>Summary to send<textarea class="apc-summary" data-r="summary" readonly rows="12"></textarea></label>' +
+                    '<div class="apc-row"><button type="button" class="apc-btn2" data-a="copy">Copy summary</button>' +
+                      (isPremium ? '<button type="button" class="apc-btn2" data-a="print">Print or save as PDF</button>' : "") +
+                      (opts.onSave ? '<button type="button" class="apc-btn2" data-a="save">' + esc(opts.saveLabel || "Save quote") + "</button>" : "") +
+                    '</div><p class="apc-hint" data-r="saved" hidden></p></div>' +
+                "</div>") +
             '<div class="apc-alert apc-alert-warn" data-r="warnings" hidden></div>' +
           "</div>" +
         "</section>" +
@@ -302,7 +313,8 @@
       if (rush < 0 || rush > 100) errors.push("Rush fee must be between 0 and 100%.");
       if (Array.prototype.some.call(root.querySelectorAll('input[type="number"]'), function (e) { return Number(e.value) < 0; })) errors.push("Numbers can’t be negative.");
       if (!errors.length && !items.length) errors.push("Enter at least one quantity.");
-      return { errors: errors.filter(function (m, i, a) { return a.indexOf(m) === i; }), order: { brand: el("brand").value, additionalDiscount: add, rushFee: rush, items: items } };
+      return { errors: errors.filter(function (m, i, a) { return a.indexOf(m) === i; }), order: { brand: el("brand").value, additionalDiscount: add, rushFee: rush,
+        extraCharge: el("extra50") && el("extra50").checked ? 50 : 0, items: items } };
     }
 
     function showErrors(list) {
@@ -326,8 +338,9 @@
         (r.baseDiscountPercent > 0 ? "<div><dt>Less " + n(r.baseDiscountPercent) + "%</dt><dd>− " + cur + " " + moneyGrouped(r.baseDiscountAmount) + "</dd></div>" : "") +
         (r.additionalDiscountPercent > 0 ? "<div><dt>Less " + n(r.additionalDiscountPercent) + "%</dt><dd>− " + cur + " " + moneyGrouped(r.additionalDiscountAmount) + "</dd></div>" : "") +
         (r.rushFeePercent > 0 ? "<div><dt>Rush fee " + n(r.rushFeePercent) + "%</dt><dd>+ " + cur + " " + moneyGrouped(r.rushFeeAmount) + "</dd></div>" : "") +
+        (r.extraCharge > 0 ? "<div><dt>Additional shipping fees</dt><dd>+ " + cur + " " + moneyGrouped(r.extraCharge) + "</dd></div>" : "") +
         '<div class="apc-balance"><dt>' + balanceLabel + '</dt><dd>' + cur + " " + moneyGrouped(r.balance) + "</dd></div>";
-      var noAdjustments = !r.baseDiscountPercent && !r.additionalDiscountPercent && !r.rushFeePercent;
+      var noAdjustments = !r.baseDiscountPercent && !r.additionalDiscountPercent && !r.rushFeePercent && !r.extraCharge;
       if (isCustomer && noAdjustments) {
         // Retail-only customer copy: just the total.
         part("totals").innerHTML = '<div class="apc-balance"><dt>Total</dt><dd>' + cur + " " + moneyGrouped(r.total) + "</dd></div>";
@@ -336,7 +349,7 @@
       w.hidden = !r.warnings.length;
       w.innerHTML = r.warnings.length ? "<p>Check these lines:</p><ul>" + r.warnings.map(function (m) { return "<li>" + esc(m) + "</li>"; }).join("") + "</ul>" : "";
       var who = { store: el("store") ? el("store").value.trim() : "", customer: el("customer").value.trim() };
-      if (isPremium) {
+      if (isPremium && part("lines")) {
         // Same cost summary lines as the staff calculator: item, layers/ply, printing, price each x qty = amount.
         var forWhom = [who.store, who.customer].filter(Boolean).join(" / ");
         part("for").textContent = forWhom ? "Prepared for " + forWhom : "";
@@ -352,12 +365,18 @@
       if (isCustomer && !noAdjustments) summary = summary.replace("\nTotal= ", "\nRetail Price= ").replace("\nBalance= ", "\nWholesale Price= ");
       if (isCustomer) summary = summary.toUpperCase();
       part("summary").value = summary;
+      if (part("fulltext")) part("fulltext").textContent = summary;
+      if (isPremium && !isCustomer) part("summary").rows = Math.max(8, summary.split("\n").length + 1);
       part("result").hidden = false; part("saved").hidden = true;
       lastQuote = { brand: r.brand, store: who.store, customer: who.customer, result: r, summary: summary, order: c.order };
       if (typeof opts.onQuote === "function") opts.onQuote(lastQuote);
     });
 
     // Switching the brand re-prices the quote straight away.
+    // Ticking or unticking the US$ 50 extra charge re-prices the quote straight away.
+    if (el("extra50")) el("extra50").addEventListener("change", function () {
+      if (!part("result").hidden && form.requestSubmit) form.requestSubmit();
+    });
     el("brand").addEventListener("change", function () {
       if (!part("result").hidden && form.requestSubmit) form.requestSubmit();
     });

@@ -1131,6 +1131,11 @@ CREATE TABLE IF NOT EXISTS pricing_quotes (
   -- job was priced in a hurry.
   rush_fee_percent DECIMAL(6,2) DEFAULT 0,
   rush_fee_amount DECIMAL(18,2) DEFAULT 0,
+  -- Sagar's "US$ 50 additional shipping fees" box on the staff calculator -
+  -- a flat amount, not a percentage and not a line from the rate list, kept
+  -- the same way the rush fee is: its own figure, so a quote can still be
+  -- explained once the balance alone could mean several things.
+  extra_charge DECIMAL(18,2) DEFAULT 0,
   balance DECIMAL(18,2) NOT NULL,
   summary_text MEDIUMTEXT,
   quote_json MEDIUMTEXT,

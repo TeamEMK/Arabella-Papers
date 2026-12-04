@@ -38,6 +38,7 @@ router.post('/quote', requireLogin, allowed, async (req, res) => {
           brand: body.brand,
           additionalDiscount: body.additionalDiscount,
           rushFee: body.rushFee,
+          extraCharge: body.extraCharge,
           items: body.items,
         },
         body.totals,
@@ -61,18 +62,19 @@ router.post('/quote', requireLogin, allowed, async (req, res) => {
     const [out] = await db.query(
       `INSERT INTO pricing_quotes
          (order_id, brand, store_name, customer_name, total, base_discount_amount,
-          additional_discount_amount, rush_fee_percent, rush_fee_amount,
+          additional_discount_amount, rush_fee_percent, rush_fee_amount, extra_charge,
           balance, summary_text, quote_json, rates_version, created_by)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         text(body.orderId, 50) || null, r.brand, who.store || null, who.customer || null,
         r.total, r.baseDiscountAmount, r.additionalDiscountAmount,
-        r.rushFeePercent || 0, r.rushFeeAmount || 0, r.balance,
+        r.rushFeePercent || 0, r.rushFeeAmount || 0, r.extraCharge || 0, r.balance,
         pricing.summary(r, who),
         JSON.stringify({
           brand: r.brand,
           additionalDiscount: r.additionalDiscountPercent,
           rushFee: r.rushFeePercent || 0,
+          extraCharge: r.extraCharge || 0,
           items: body.items,
         }),
         r.ratesVersion || null,
@@ -104,7 +106,7 @@ router.get('/quotes', requireLogin, allowed, async (req, res) => {
     const [rows] = await db.query(
       `SELECT id, order_id, brand, store_name, customer_name, total,
               base_discount_amount, additional_discount_amount,
-              rush_fee_percent, rush_fee_amount, balance,
+              rush_fee_percent, rush_fee_amount, extra_charge, balance,
               rates_version, created_by, created_at
          FROM pricing_quotes
         ${where.length ? 'WHERE ' + where.join(' AND ') : ''}

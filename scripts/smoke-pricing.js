@@ -102,6 +102,37 @@ const check = (name, ok, extra) => {
       { total: rushed.total, balance: rushed.balance }).ok === true,
     'a rush job would be refused as tampered with');
 
+  console.log(String.fromCharCode(10) + "Sagar's extra charge box (Module 5, 4 December)");
+  // A flat amount, not a rate-list line - the one figure in this whole
+  // module that has nothing in pricing-rates.js to check it against.
+  const withExtra = pricing.price(Object.assign({}, basket, { extraCharge: 50 }));
+  check('it is added, not taken off', withExtra.balance > r.balance,
+    { plain: r.balance, withExtra: withExtra.balance });
+  check('by exactly the flat amount, after the rush fee',
+    Math.abs(withExtra.balance - (r.balance + 50)) < 0.01,
+    { plain: r.balance, withExtra: withExtra.balance });
+  check('left out, it is zero rather than missing',
+    r.extraCharge === 0, r.extraCharge);
+  // THE ONE THAT WOULD HAVE REFUSED EVERY QUOTE WITH THE BOX TICKED. The
+  // server used to build the engine's input itself and never looked at
+  // extraCharge at all - so a ticked quote's balance would come back $50
+  // short of what the screen showed, and verify() would call it tampered
+  // with on every single one.
+  check('the server carries it through to the engine',
+    pricing.verify(Object.assign({}, basket, { extraCharge: 50 }),
+      { total: withExtra.total, balance: withExtra.balance }).ok === true,
+    'a shipping-fee quote would be refused as tampered with');
+  check('and a mismatch on it alone is still caught',
+    pricing.verify(Object.assign({}, basket, { extraCharge: 50 }),
+      { total: withExtra.total, balance: withExtra.balance - 50 }).ok === false,
+    'a quote $50 short of the screen was accepted');
+  // Bounded because there is no catalog to bound it by - an attacker
+  // (or a typo) could otherwise post any figure and have it "verified"
+  // simply because the server echoes back whatever it was given.
+  check('an absurd figure is refused rather than quietly priced',
+    (function () { try { pricing.price(Object.assign({}, basket, { extraCharge: 999999 })); return false; }
+             catch (e) { return /extra charge/i.test(e.message); } })());
+
   console.log('\nInk on the back');
   const twoSided = pricing.price({ brand: 'ARA', additionalDiscount: 0,
     items: [{ code: 'INVITE', qty: 100, layers: 1, printing: ['PR-FOIL'], printingBack: ['PR-DIGITAL'] }] });
@@ -199,6 +230,20 @@ const check = (name, ok, extra) => {
     && Math.abs(Number(rushRow.rush_fee_amount) - rushed.rushFeeAmount) < 0.01, rushRow);
   check('with the balance that includes it',
     Math.abs(Number(rushRow.balance) - rushed.balance) < 0.01, rushRow.balance);
+
+  // The shipping-fee box, through the actual save route and into the table.
+  json = await (await post({
+    orderId: 'K-160110', brand: 'ARA', additionalDiscount: 0, extraCharge: 50,
+    items: basket.items,
+    totals: { total: withExtra.total, balance: withExtra.balance, extraCharge: 50 },
+  })).json();
+  check('a shipping-fee quote saves rather than being refused', json.success === true, json);
+  const [[extraRow]] = await db.query(
+    'SELECT extra_charge, balance FROM pricing_quotes WHERE id = ?', [json.id]);
+  check('and the charge is stored as its own figure',
+    Math.abs(Number(extraRow.extra_charge) - 50) < 0.01, extraRow);
+  check('with the balance that includes it',
+    Math.abs(Number(extraRow.balance) - withExtra.balance) < 0.01, extraRow.balance);
 
   // The whole reason the server re-prices.
   //

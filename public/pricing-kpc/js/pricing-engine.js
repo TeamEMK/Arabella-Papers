@@ -129,14 +129,16 @@
     // Rush fee: a percentage added on the discounted amount.
     var rushPct = Number(order.rushFee) || 0;
     var rushAmt = (total - baseAmt - addAmt) * rushPct / 100;
+    // Extra charge: a flat amount (e.g. US$ 50) added at the end, after the discounts and rush fee.
+    var extraAmt = Number(order.extraCharge) || 0;
 
     return {
       brand: brand, brandName: bname, currency: cur, ratesVersion: rates.version,
       lines: lines, items: details, warnings: warnings,
       total: total, baseDiscountPercent: basePct, baseDiscountAmount: baseAmt,
       additionalDiscountPercent: addPct, additionalDiscountAmount: addAmt,
-      rushFeePercent: rushPct, rushFeeAmount: rushAmt,
-      balance: total - baseAmt - addAmt + rushAmt
+      rushFeePercent: rushPct, rushFeeAmount: rushAmt, extraCharge: extraAmt,
+      balance: total - baseAmt - addAmt + rushAmt + extraAmt
     };
   }
 
@@ -150,6 +152,7 @@
     if (result.baseDiscountPercent > 0) t += "Less (" + n(result.baseDiscountPercent) + "%)= " + cur + " " + money(result.baseDiscountAmount) + "\n";
     if (result.additionalDiscountPercent > 0) t += "Less (" + n(result.additionalDiscountPercent) + "%)= " + cur + " " + money(result.additionalDiscountAmount) + "\n";
     if (result.rushFeePercent > 0) t += "Add Rush Fee (" + n(result.rushFeePercent) + "%)= " + cur + " " + money(result.rushFeeAmount) + "\n";
+    if (result.extraCharge > 0) t += "Additional Shipping Fees= " + cur + " " + money(result.extraCharge) + "\n";
     t += "\nBalance= " + cur + " " + money(result.balance);
     return t;
   }
@@ -158,7 +161,8 @@
   global.ArabellaPricing.engine = { calculate: calculate, summaryText: summaryText, PricingError: PricingError };
 })(typeof window !== "undefined" ? window
   // Loaded on the server too, so the totals can be worked out again before
-  // they are saved. The arithmetic above is untouched.
+  // they are saved. The arithmetic above is untouched - one copy of the
+  // rules, used by both sides, is the whole point.
   : (typeof globalThis !== "undefined" ? globalThis : this));
 
 if (typeof module !== "undefined" && module.exports) {

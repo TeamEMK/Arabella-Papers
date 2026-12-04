@@ -70,7 +70,21 @@ function price(input) {
     throw new Error('The rush fee has to be between 0 and 100.');
   }
 
-  return engine.calculate(rates, { brand, additionalDiscount: add, rushFee: rush, items });
+  // The extra charge (Sagar's "US$ 50 additional shipping fees" box) is a
+  // flat amount, not a line from the rate list - there is nothing in
+  // pricing-rates.js to check it against. Dropping it here the way the rush
+  // fee was once dropped would do the same silent harm: the server would
+  // price every shipping-fee quote $50 short of the screen and refuse it as
+  // tampered with. Bounded rather than trusted outright, so a mistyped or
+  // forged figure cannot ride through as a "verified" total.
+  const extra = Number((input && input.extraCharge) || 0);
+  if (!Number.isFinite(extra) || extra < 0 || extra > 1000) {
+    throw new Error('The extra charge has to be between 0 and 1000.');
+  }
+
+  return engine.calculate(rates, {
+    brand, additionalDiscount: add, rushFee: rush, extraCharge: extra, items,
+  });
 }
 
 /**
@@ -89,6 +103,7 @@ function verify(input, claimed) {
     ['baseDiscount', result.baseDiscountAmount],
     ['additionalDiscount', result.additionalDiscountAmount],
     ['rushFee', result.rushFeeAmount],
+    ['extraCharge', result.extraCharge],
   ];
 
   for (const [name, ours] of fields) {
