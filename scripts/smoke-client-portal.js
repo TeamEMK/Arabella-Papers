@@ -273,6 +273,13 @@ const NL = String.fromCharCode(10);
         && posted[beforeOfficeMail].to !== me
         && /Rosa Fields/.test(posted[beforeOfficeMail].text || ''),
       posted.slice(beforeOfficeMail));
+    // Its own address, asked for by name - not wherever CATALOGUE_NOTIFY_TO
+    // happens to point.
+    if (process.env.REGISTER_NOTIFY_TO) {
+      check('and it goes to REGISTER_NOTIFY_TO specifically',
+        posted[beforeOfficeMail].to === process.env.REGISTER_NOTIFY_TO,
+        posted[beforeOfficeMail].to);
+    }
     // Used once and gone: a code left on the row is a second password.
     const after = await rowOf('arabella', me);
     check('the code is wiped once it has been used', after.otp_hash === null, after.otp_hash);

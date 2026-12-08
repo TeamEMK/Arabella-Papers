@@ -411,7 +411,11 @@ router.post('/:brand/api/verify', json, async (req, res) => {
     // nobody reads because it arrives every single day. Never allowed to
     // fail the customer's own response: their account is made either way.
     if (firstTime) {
-      const office = process.env.CATALOGUE_NOTIFY_TO || process.env.MAIL_FROM;
+      // Sagar asked for this one by name, not the general office inbox the
+      // catalogue's own copy goes to - its own setting rather than reusing
+      // CATALOGUE_NOTIFY_TO, so the two can point at different people
+      // without one change moving the other.
+      const office = process.env.REGISTER_NOTIFY_TO || process.env.MAIL_FROM;
       if (office) {
         sendMail({
           to: office,
