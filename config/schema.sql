@@ -1533,3 +1533,41 @@ CREATE TABLE IF NOT EXISTS client_users (
   UNIQUE KEY uq_client_user (brand, email),
   INDEX idx_client_email (email)
 );
+
+-- =============================================
+-- WHAT A CLIENT DID, INSIDE THEIR OWN PORTAL
+--
+-- The office asked for more than "who registered" - which door they opened,
+-- which envelope liner or catalogue design they actually looked at, not
+-- only that they signed in. One row per thing worth knowing about, written
+-- by the portal's own restricted login (config/clientDb.js) - it can INSERT
+-- here and read nothing back, the same shape as pricing_quotes.
+--
+-- NOT EVERY REQUEST. The liner book and the catalogue load a board, a
+-- search, a thumbnail for every tile on screen - none of that is logged, or
+-- this table would be a request log nobody could read. Only the moments a
+-- person actually chose something: the page itself opening, and the
+-- full-size image a click asked for - see utils/clientActivity.js for the
+-- one rule both sides use to decide what counts.
+CREATE TABLE IF NOT EXISTS client_activity (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  -- Not a foreign key on purpose: an account can be deleted later without
+  -- taking the record of what it did down with it, the same reason
+  -- deleted_records does not join back to a live row either.
+  client_user_id INT DEFAULT NULL,
+  brand VARCHAR(20) NOT NULL,
+  email VARCHAR(255) NOT NULL,
+  -- 'sign_in', 'open_liners', 'view_liner', 'open_catalogue',
+  -- 'view_catalogue_design', 'catalogue_email', 'open_stock', 'open_quote'.
+  -- Text rather than an enum: the office asked for a new one of these
+  -- before this table had been live a week, and an enum is a migration
+  -- every time that happens again.
+  action VARCHAR(40) NOT NULL,
+  -- What, in the fewest words that still mean something on their own:
+  -- "Floral & Botanical / APL-037", "3 designs". Never a picture, a file
+  -- name, or anything the design catalogue itself keeps private.
+  detail VARCHAR(255) DEFAULT '',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_client_activity_email (email, created_at),
+  INDEX idx_client_activity_user (client_user_id, created_at)
+);

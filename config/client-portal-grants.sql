@@ -53,6 +53,11 @@ GRANT SELECT, INSERT, UPDATE ON railway.client_users TO 'arabella_portal'@'%';
 -- customer was quoted.
 GRANT INSERT ON railway.pricing_quotes TO 'arabella_portal'@'%';
 
+-- What a client did - which door, which design. INSERT only, same reason
+-- as pricing_quotes: the portal writes its own activity and must never be
+-- able to read back what any OTHER customer has been doing.
+GRANT INSERT ON railway.client_activity TO 'arabella_portal'@'%';
+
 FLUSH PRIVILEGES;
 
 -- ── To check it afterwards ──

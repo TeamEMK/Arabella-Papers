@@ -242,6 +242,13 @@ const SECTIONS = [
     rule: (role, domain) => role === 'SuperAdmin' || domain === 'Head',
   },
   {
+    // The same question as User Activity, asked about the customer portal
+    // instead of the office: who registered, when, and which door they
+    // actually opened - see client_activity in config/schema.sql.
+    id: 'clientActivity', group: 'Admin', name: 'Client Activity', icon: 'fa-user-check',
+    rule: (role, domain) => role === 'SuperAdmin' || domain === 'Head',
+  },
+  {
     // What goes up here is what the client's customers see on /catalogue,
     // which needs no login - so it is kept to the people who already decide
     // what the office shows the outside world.

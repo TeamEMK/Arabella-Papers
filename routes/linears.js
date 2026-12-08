@@ -4,6 +4,7 @@ const router = express.Router();
 // restricted login - see config/clientDb.js.
 const db = require('../config/clientDb');
 const { matches, words, looksLikeCode, codeMatches } = require('../utils/linerTags');
+const { logClientActivity } = require('../utils/clientActivity');
 
 // ══════════════════════════════════════════════════════
 // ENVELOPE LINEARS — the public half
@@ -26,6 +27,7 @@ const { matches, words, looksLikeCode, codeMatches } = require('../utils/linerTa
 
 // GET /linears — the page.
 router.get('/', (req, res) => {
+  logClientActivity(req, 'open_liners', '');
   res.render('linears');
 });
 
@@ -242,11 +244,15 @@ router.get('/image/:id', async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) return res.status(404).send('Not found.');
     const [[row]] = await db.query(
-      `SELECT i.mime_type, i.bytes
+      `SELECT i.mime_type, i.bytes, i.code, c.category
          FROM envelope_linear_items i
          JOIN envelope_linears c ON c.id = i.category_id
         WHERE i.id = ? AND i.is_active = 1 AND c.is_active = 1`, [id]);
     if (!row || !row.bytes) return res.status(404).send('Not found.');
+    // This is the lightbox opening, not a tile loading - the grid asks for
+    // /thumb/:id for every design on screen, and logging that would be a
+    // request log, not a record of what somebody actually looked at.
+    logClientActivity(req, 'view_liner', (row.category || '') + ' / ' + (row.code || id));
     res.type(row.mime_type || 'image/jpeg');
     res.setHeader('Content-Length', row.bytes.length);
     res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=31536000, immutable');

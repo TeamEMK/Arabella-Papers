@@ -114,6 +114,8 @@ const NL = String.fromCharCode(10);
     + "`.`client_users` TO '" + CLIENT_DB_USER + "'@'%'");
   await admin.query("GRANT INSERT ON `" + TEST_DB + "`.`pricing_quotes` TO '"
     + CLIENT_DB_USER + "'@'%'");
+  await admin.query("GRANT INSERT ON `" + TEST_DB + "`.`client_activity` TO '"
+    + CLIENT_DB_USER + "'@'%'");
   const db = require(path.join(ROOT, 'config/db.js'));
   // A one-pixel JPEG-sized stand-in, so the suite carries its own picture
   // rather than reaching for a file that may not be there.

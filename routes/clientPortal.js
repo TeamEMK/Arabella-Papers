@@ -33,6 +33,7 @@ const db = require('../config/clientDb');
 const { sendMail } = require('../utils/mailer');
 const { TRADING_NAME } = require('../utils/office');
 const A = require('../utils/clientAuth');
+const { logClientActivity } = require('../utils/clientActivity');
 
 // Both links are signed Arabella Papers, exactly as the quote pages are -
 // see routes/quote.js. The KPC one is told apart by one word in a pill, and
@@ -226,6 +227,7 @@ function requireClient(req, res, next) {
 // all - so this route can only ever hand over what is on this page.
 router.get('/:brand/stock', requireClient, async (req, res) => {
   const brand = brandOf(req);
+  logClientActivity(req, 'open_stock', '');
   try {
     const [rows] = await db.query(
       `SELECT category, code, name, status
@@ -253,6 +255,7 @@ router.use('/:brand/catalogue', requireClient, catalogueRoutes);
 // brand in the address IS the price list, and a second way of choosing it
 // is a second way of getting it wrong.
 router.get('/:brand/quote', requireClient, (req, res, next) => {
+  logClientActivity(req, 'open_quote', '');
   req.url = '/' + brandOf(req).slug;
   quoteRoutes(req, res, next);
 });
@@ -390,6 +393,11 @@ router.post('/:brand/api/verify', json, async (req, res) => {
       });
     }
 
+    // Read before the UPDATE below touches it, so this says whether the
+    // address was unproved a moment ago - a genuine first registration -
+    // rather than always reading as one, the way the column itself would
+    // once COALESCE has already filled it in.
+    const firstTime = !user.verified_at;
     await db.query(
       `UPDATE client_users
           SET verified_at = COALESCE(verified_at, NOW()), otp_hash = NULL,
@@ -397,6 +405,7 @@ router.post('/:brand/api/verify', json, async (req, res) => {
               last_login_at = NOW()
         WHERE id = ?`, [user.id]);
     seat(req, user, brand);
+    logClientActivity(req, firstTime ? 'registered' : 'sign_in', user.name || '');
     req.session.save(() => res.json({ success: true, signedIn: true }));
   } catch (err) {
     console.error('[client] verify failed:', err.message);
@@ -464,6 +473,7 @@ router.post('/:brand/api/login', json, async (req, res) => {
 
     await db.query('UPDATE client_users SET last_login_at = NOW() WHERE id = ?', [user.id]);
     seat(req, user, brand);
+    logClientActivity(req, 'sign_in', user.name || '');
     req.session.save(() => res.json({ success: true, signedIn: true }));
   } catch (err) {
     console.error('[client] login failed:', err.message);
@@ -530,6 +540,7 @@ router.post('/:brand/api/reset', json, async (req, res) => {
               otp_tries = 0, last_login_at = NOW()
         WHERE id = ?`, [hash, user.id]);
     seat(req, user, brand);
+    logClientActivity(req, 'password_reset', user.name || '');
     req.session.save(() => res.json({ success: true, signedIn: true }));
   } catch (err) {
     console.error('[client] reset failed:', err.message);

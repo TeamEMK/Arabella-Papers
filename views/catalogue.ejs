@@ -1106,6 +1106,16 @@ function c_say(msg, kind) {
 function c_zoom(id) {
   var i = c_items.find(function (x) { return x.id === id; });
   if (!i) return;
+  // A separate, tiny call rather than tagging the image request itself -
+  // that request is cached at the edge (see the note on /image/:id), and a
+  // query string telling the log apart from the font room's lazy scroll
+  // would have split the cache in two for every design anybody opens.
+  // Fire and forget: nothing here should make opening a design feel slower
+  // for the one thing that is not actually needed to show it.
+  fetch(BASE + '/api/view', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: i.id }),
+  }).catch(function () {});
   document.getElementById('c_lbImg').src = BASE + '/image/' + i.id;
   document.getElementById('c_lbCap').textContent =
     (i.name || i.category) + (i.code ? ' · ' + i.code : '');

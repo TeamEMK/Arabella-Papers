@@ -7,6 +7,7 @@ const db = require('../config/clientDb');
 const { checkFiles, sendHeaders } = require('../utils/fileKind');
 const { sendMail } = require('../utils/mailer');
 const { TRADING_NAME } = require('../utils/office');
+const { logClientActivity } = require('../utils/clientActivity');
 
 // ══════════════════════════════════════════════════════
 // DESIGN CATALOGUE — the public half
@@ -24,6 +25,7 @@ const { TRADING_NAME } = require('../utils/office');
 
 // GET /catalogue — the page.
 router.get('/', (req, res) => {
+  logClientActivity(req, 'open_catalogue', '');
   res.render('catalogue');
 });
 
@@ -117,6 +119,36 @@ router.get('/thumb/:id', async (req, res) => {
     console.error('Catalogue thumb failed:', err);
     res.status(500).send('Could not load that image.');
   }
+});
+
+/**
+ * POST /catalogue/api/view — somebody opened one design.
+ *
+ * Its OWN call rather than riding along on GET /image/:id, which is cached
+ * at the edge and also serves the font room's lazily-scrolled pages (see
+ * c_zoom() in views/catalogue.ejs) - tagging that request would have
+ * doubled the cache for every design anybody opens, for the one request
+ * the office actually wanted counted.
+ *
+ * Nothing is read back and nothing can fail loudly: logClientActivity does
+ * nothing at all on the fully public /catalogue, where this is reached by
+ * the same shared view with no session to log against.
+ */
+router.post('/api/view', express.json({ limit: '1kb' }), async (req, res) => {
+  const id = parseInt(req.body && req.body.id, 10);
+  if (Number.isInteger(id) && id > 0) {
+    const [[item]] = await db.query(
+      'SELECT category, name, code FROM catalogue_items WHERE id = ? AND is_active = 1', [id])
+      .catch(() => [[null]]);
+    if (item) {
+      // Awaited, unlike the other calls in this file - a beacon the browser
+      // fires and forgets has nothing else it is waiting to show, so there
+      // is no page left half-rendered while this finishes.
+      await logClientActivity(req, 'view_catalogue_design',
+        (item.category || '') + (item.code ? ' / ' + item.code : (item.name ? ' / ' + item.name : '')));
+    }
+  }
+  res.json({ success: true });
 });
 
 // GET /catalogue/image/:id — the full-size picture.
@@ -300,6 +332,8 @@ router.post('/api/email', express.json(), async (req, res) => {
     }
 
     countSend(SENDS, ip);
+    logClientActivity(req, 'catalogue_email',
+      rows.length + (rows.length === 1 ? ' design' : ' designs'));
     res.json({ success: true, sent: rows.length });
   } catch (err) {
     console.error('Catalogue email failed:', err);
