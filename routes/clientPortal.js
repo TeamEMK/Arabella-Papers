@@ -406,6 +406,23 @@ router.post('/:brand/api/verify', json, async (req, res) => {
         WHERE id = ?`, [user.id]);
     seat(req, user, brand);
     logClientActivity(req, firstTime ? 'registered' : 'sign_in', user.name || '');
+    // The office's own copy, only on a genuine first registration - not on
+    // every sign-in after it, or this would be the one mail in the system
+    // nobody reads because it arrives every single day. Never allowed to
+    // fail the customer's own response: their account is made either way.
+    if (firstTime) {
+      const office = process.env.CATALOGUE_NOTIFY_TO || process.env.MAIL_FROM;
+      if (office) {
+        sendMail({
+          to: office,
+          subject: `New ${brand.wordmark} portal account: ${user.name || user.email}`,
+          text: (user.name || '(no name given)') + ' registered on the '
+            + brand.wordmark + (brand.slug === 'kpc' ? ' (KPC)' : '') + ' portal.\n\n'
+            + 'Email: ' + user.email + '\n'
+            + (user.company ? 'Company: ' + user.company + '\n' : ''),
+        }).catch(() => {});
+      }
+    }
     req.session.save(() => res.json({ success: true, signedIn: true }));
   } catch (err) {
     console.error('[client] verify failed:', err.message);

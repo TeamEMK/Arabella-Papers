@@ -260,10 +260,19 @@ const NL = String.fromCharCode(10);
     await db.query(
       'UPDATE client_users SET otp_expires_at = DATE_ADD(NOW(), INTERVAL 10 MINUTE), otp_tries = 0 WHERE email = ?',
       [me]);
+    const beforeOfficeMail = posted.length;
     const seated = await post('arabella', 'verify', { email: me, code: second });
     check('the right code signs them in', seated.json && seated.json.signedIn === true, seated.json);
     check('and the account is verified from now on',
       !!(await rowOf('arabella', me)).verified_at);
+    // The office hears about it too - a mail of their own, not the
+    // customer's being copied to them, so it is not readable by whoever
+    // signed in just now.
+    check('the office is told a new account registered',
+      posted.length === beforeOfficeMail + 1
+        && posted[beforeOfficeMail].to !== me
+        && /Rosa Fields/.test(posted[beforeOfficeMail].text || ''),
+      posted.slice(beforeOfficeMail));
     // Used once and gone: a code left on the row is a second password.
     const after = await rowOf('arabella', me);
     check('the code is wiped once it has been used', after.otp_hash === null, after.otp_hash);
@@ -410,9 +419,15 @@ const NL = String.fromCharCode(10);
     check('nothing was posted to an address with no account',
       lastCode('nobody@example.com') === '');
 
+    const beforeOrdinaryLogin = posted.length;
     const good = await post('arabella', 'login', { email: me, password: 'liner-book-2026' });
     check('the right password signs them in', good.json.signedIn === true, good.json);
     check('and the row remembers when', !!(await rowOf('arabella', me)).last_login_at);
+    // Only a genuine first registration tells the office - an ordinary
+    // sign-in afterwards is not news, and would be the one mail in the
+    // system nobody reads if it arrived on every visit.
+    check('an ordinary sign-in does not tell the office again',
+      posted.length === beforeOrdinaryLogin, posted.length - beforeOrdinaryLogin);
 
     // ──────────────────────────────────────────────
     console.log(NL + 'A forgotten password');
