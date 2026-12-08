@@ -271,6 +271,14 @@
             <input list="punchClientList" id="punchClientInput" class="form-control form-combo" placeholder="Search or Select Client" required autocomplete="off"/>
             <datalist id="punchClientList"></datalist>
           </div>
+          <!-- Optional on purpose - often not known yet at punch time. It can
+               be filled in or changed from the Orders Dashboard, Till Approval,
+               Production or Dispatch later, whichever stage knows it first. -->
+          <div class="col-12">
+            <label class="form-label text-dark fw-bold">Dropship Address
+              <span class="fw-normal text-muted">(optional)</span></label>
+            <textarea id="punchDropshipAddress" class="form-control" rows="2" placeholder="Where this order actually ships to, if different from the dealer"></textarea>
+          </div>
           <div class="col-12">
             <label class="form-label text-dark fw-bold">Remarks / Subject Line</label>
             <textarea id="punchRemarks" class="form-control" placeholder="Enter details..." required></textarea>
@@ -491,6 +499,12 @@
           <div class="col-12">
             <label class="form-label fw-bold">Initial File (Replace)</label>
             <input type="file" id="ed_File" class="form-control" accept="<%= designFiles %>" data-direct="drive"/>
+          </div>
+          <!-- Fillable here whether or not it was given at punch - see the
+               punch form's own field for why it is optional there. -->
+          <div class="col-12">
+            <label class="form-label fw-bold">Dropship Address</label>
+            <textarea id="ed_DropshipAddress" class="form-control" rows="2"></textarea>
           </div>
           <div class="col-12">
             <label class="form-label fw-bold">Remarks</label>
@@ -1122,6 +1136,7 @@ function openEditDetailsModal(ID) {
   populateList('ed_designerList', allDes);
   document.getElementById('ed_Dealer').value = order.Dealer_name || '';
   document.getElementById('ed_Client').value = order.Client_name || '';
+  document.getElementById('ed_DropshipAddress').value = order.Dropship_Address || '';
   document.getElementById('ed_Designer').value = order.Designer || '';
   dt_set('ed_Time', order.Possible_design_time || '');
   document.getElementById('ed_Remark').value = order.Remarks || '';
@@ -1171,6 +1186,7 @@ async function handleFormSubmit() {
   formData.append('designTime', designTime);
   formData.append('urgent', urgent);
   if (urgent === 'Yes') formData.append('deliveryDueDate', dueDate);
+  formData.append('dropshipAddress', document.getElementById('punchDropshipAddress').value);
   // The files go to Drive first and the form carries the tickets. Nothing
   // large is ever inside this request, which is why a 69MB .ai now works
   // where it used to be refused at four.
@@ -1267,6 +1283,7 @@ async function handleEditDetailsSubmit() {
   formData.append('designerName', designer);
   formData.append('designTime', time);
   formData.append('remark', remark);
+  formData.append('dropshipAddress', document.getElementById('ed_DropshipAddress').value);
   // Left out entirely when nobody answered, so an old order's blank stays
   // blank instead of being written as Normal by a box that was never touched.
   if (urgent) {

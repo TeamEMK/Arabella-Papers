@@ -68,7 +68,7 @@ const LEFT_FOR_DISPATCH = (r) =>
  */
 const INHERITED = [
   'email_address', 'order_punched_by',
-  'dealer_name', 'dealer_email', 'client_name',
+  'dealer_name', 'dealer_email', 'client_name', 'dropship_address',
   'india_designer', 'overseas_designer', 'possible_design_time',
   'special_remarks', 'upload_design_file',
   'design_status', 'no_of_design_revision',

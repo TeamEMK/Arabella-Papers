@@ -86,7 +86,7 @@ router.get('/', requireLogin, async (req, res) => {
     // blank: it is the one thing the mapping does not make obvious.
     let query = `
       SELECT order_id, timestamp, email_address, order_punched_by,
-             dealer_name, client_name, possible_design_time,
+             dealer_name, client_name, dropship_address, possible_design_time,
              india_designer, overseas_designer, design_status, remarks,
              design_approval_status_from_client, status_4, actual_4,
              order_type, delivery_due_date
@@ -114,6 +114,7 @@ router.get('/', requireLogin, async (req, res) => {
       Order_punch_by: r.order_punched_by,
       Dealer_name: r.dealer_name,
       Client_name: r.client_name,
+      Dropship_Address: r.dropship_address || '',
       Possible_design_time: r.possible_design_time,
       Designer: r.india_designer || r.overseas_designer || '',
       Status: currentStage(r),
@@ -243,7 +244,7 @@ function parseUrgency(raw, rawDate) {
 
 router.post('/', requireLogin, upload.array('files', 10), async (req, res) => {
   try {
-    const { email, punchedBy, dealer, client, remarks, designer, designTime } = req.body;
+    const { email, punchedBy, dealer, client, remarks, designer, designTime, dropshipAddress } = req.body;
 
     const urgency = parseUrgency(req.body.urgent, req.body.deliveryDueDate);
     if (urgency.error) return res.status(400).json({ success: false, error: urgency.error });
@@ -276,15 +277,15 @@ router.post('/', requireLogin, upload.array('files', 10), async (req, res) => {
     const overseasDesigner = punchedBy === 'Cassie' ? designer : null;
 
     await db.query(`
-      INSERT INTO orders 
+      INSERT INTO orders
         (order_id, email_address, order_punched_by, dealer_name, dealer_email,
-         client_name, india_designer, overseas_designer, possible_design_time,
+         client_name, dropship_address, india_designer, overseas_designer, possible_design_time,
          special_remarks, upload_design_file, design_status,
          order_type, delivery_due_date)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `, [
       orderId, email, punchedBy, dealer, dealerEmail,
-      client, indiaDesigner, overseasDesigner, designTime,
+      client, String(dropshipAddress || '').trim() || null, indiaDesigner, overseasDesigner, designTime,
       remarks, finalLinks, 'Fresh Design',
       urgency.orderType, urgency.dueDate
     ]);
@@ -490,6 +491,14 @@ router.put('/:id/edit', requireLogin, upload.single('file'), async (req, res) =>
       updates.delivery_due_date = urgency.dueDate;
     }
 
+    // The dropship address is often not known at punch time, so it is
+    // editable from here - and from Till Approval, Production and Dispatch
+    // below - rather than only on the punch form. Nothing is written when
+    // the box sent no answer, same as the RUSH fields above.
+    if (req.body.dropshipAddress !== undefined) {
+      updates.dropship_address = String(req.body.dropshipAddress).trim() || null;
+    }
+
     // Update designer in the correct column
     if (order.india_designer) updates.india_designer = designerName;
     else if (order.overseas_designer) updates.overseas_designer = designerName;
@@ -651,6 +660,7 @@ function buildRowData(r, isAdmin) {
     'Order Punched by': r.order_punched_by,
     'Name of Dealer': r.dealer_name,
     'Client Name': r.client_name,
+    'Dropship Address': r.dropship_address || '',
     'India Designer': r.india_designer || '',
     'Overseas Designer': r.overseas_designer || '',
     'Possible Design Time': r.possible_design_time,

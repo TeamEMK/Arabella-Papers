@@ -122,6 +122,12 @@ document.getElementById('dispRoot').innerHTML = `
           <input type="text" id="dsp_samples" class="form-control" placeholder="e.g. 2 sample kits, gold foil swatch">
           <div class="form-text">Leave it empty if nothing went with the order. Whatever is here goes into the client's mail.</div>
         </div>
+        <!-- Fillable here whether or not it was given at punch - see the
+             punch form's own field for why it is optional there. -->
+        <div class="col-12">
+          <label class="form-label fw-bold text-dark">Dropship Address</label>
+          <textarea id="dsp_dropshipAddress" class="form-control" rows="2"></textarea>
+        </div>
         <div class="col-12"><div class="alert alert-light border py-2 px-3 mb-0 small text-dark"><i class="fas fa-circle-info me-1 text-primary"></i>Saving marks this order <b>Dispatched</b> and stamps today's date.</div></div>
         <div class="col-12"><hr class="my-1"></div>
         <div class="col-12">
@@ -152,11 +158,11 @@ function dsp_rangePicked() { applyDateRange('dsp_range', 'dsp_startDate', 'dsp_e
 
 function dsp_download(btn) {
   const cols = ['Sent to Dispatch', 'Dispatch Date', 'Order ID', 'Repeat of', 'Dealer',
-    'Client', 'Courier', 'Docket No', 'Invoice No', 'Inv. Amount', 'Boxes', 'Weight',
+    'Client', 'Dropship Address', 'Courier', 'Docket No', 'Invoice No', 'Inv. Amount', 'Boxes', 'Weight',
     'Vol. Weight', 'Status', 'Email Sent', 'Client Email', 'Sample Details'];
   const rows = (dsp_filtered || []).map(o => [
     o.Ready_Date || '', o.Dispatch_Date || '', o.Display_ID || o.ID || '', o.Remake_Of || '',
-    o.Dealer_name || '', o.Client_name || '', o.Dispatch_Courier_Name || '', o.Docket_No || '',
+    o.Dealer_name || '', o.Client_name || '', o.Dropship_Address || '', o.Dispatch_Courier_Name || '', o.Docket_No || '',
     o.Invoice_Number || '', o.Invoice_Amount || '', o.Number_of_Boxes || '', o.Weight || '',
     o.Volumetric_Weight || '', o.Dispatch_Status || '', o.Mail_Sent || '',
     o.Client_Email || '', o.Sample_Details || '',
@@ -549,6 +555,7 @@ function dsp_openEdit(id) {
   document.getElementById('dsp_volWeight').value = o?.Volumetric_Weight||'';
   document.getElementById('dsp_clientEmail').value = o?.Client_Email||'';
   document.getElementById('dsp_samples').value = o?.Sample_Details||'';
+  document.getElementById('dsp_dropshipAddress').value = o?.Dropship_Address||'';
   dsp_editOrder = o || null;
   dsp_mailState();
   new bootstrap.Modal(document.getElementById('dsp_editModal')).show();
@@ -584,6 +591,7 @@ async function dsp_submitUpdate() {
     volWeight: val('dsp_volWeight'),
     clientEmail: val('dsp_clientEmail'),
     sampleDetails: val('dsp_samples'),
+    dropshipAddress: val('dsp_dropshipAddress'),
     sendClientMail: document.getElementById('dsp_sendMail').checked,
     userEmail: APP_USER.email,
     userRole: APP_USER.role,

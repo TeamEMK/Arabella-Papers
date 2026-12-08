@@ -424,7 +424,11 @@ CREATE TABLE IF NOT EXISTS orders (
   dealer_name VARCHAR(200),
   dealer_email VARCHAR(150),
   client_name VARCHAR(2000),
-  
+
+  -- Where a dropship order actually goes, as opposed to the dealer's own
+  -- address. Often not known yet at punch time, so editable from any stage.
+  dropship_address TEXT NULL,
+
   -- Design
   india_designer VARCHAR(200),
   overseas_designer VARCHAR(200),

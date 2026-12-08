@@ -199,6 +199,10 @@ const COLUMN_MIGRATIONS = [
   { table: 'envelope_linears', column: 'code_next', type: 'INT DEFAULT 0' },
   // Added when the search box learned to answer "blue flower".
   { table: 'envelope_linear_items', column: 'tags', type: "VARCHAR(500) DEFAULT ''" },
+  // Where a dropship order actually goes, as opposed to the dealer's own
+  // address. Editable from any stage - Orders Dashboard, Till Approval,
+  // Production or Dispatch - since it is often not known yet at punch time.
+  { table: 'orders', column: 'dropship_address', type: 'TEXT NULL' },
 ];
 
 async function addMissingColumns() {

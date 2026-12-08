@@ -111,6 +111,7 @@ document.getElementById('prodRoot').innerHTML = `
              without the day it is promised for cannot be counted down. -->
         <div class="col-md-6"><label class="small fw-bold">Delivery to client by</label><input type="date" class="form-control" name="Delivery_Due"><div class="form-text">Needed on a RUSH order.</div></div>
       </div>
+      <div class="mb-3"><label class="form-label fw-bold">Dropship Address</label><textarea class="form-control" name="Dropship_Address" rows="2" placeholder="Where this order actually ships to, if different from the dealer"></textarea></div>
       <div class="mb-3"><label class="form-label fw-bold">Remark</label><textarea class="form-control" name="Remark" rows="2"></textarea></div>
       <div class="mb-3"><label class="form-label fw-bold">Reason For Delay</label><textarea class="form-control" name="Reason_For_Delay" rows="2"></textarea></div>
     </div>
@@ -132,7 +133,7 @@ var prod_data = [], prod_filtered = [], prod_selected = new Set(), prod_editId =
 // var, not const: loadPage() re-runs this whole block every time the tab is
 // opened, and a repeat `const` is a parse error that kills the script before it
 // can fill #prodRoot — leaving the page blank until a full reload.
-var PROD_COLS = ['Guest_Name','Paper_Cutting','Dye_Status','Block_Status','Printing','Printing_Type','Edges','Laser_Cutting','Output','Card_Assembly','Order_Type','Dispatch_Days','Delivery_Due','Remark','Reason_For_Delay'];
+var PROD_COLS = ['Guest_Name','Paper_Cutting','Dye_Status','Block_Status','Printing','Printing_Type','Edges','Laser_Cutting','Output','Card_Assembly','Order_Type','Dispatch_Days','Delivery_Due','Dropship_Address','Remark','Reason_For_Delay'];
 
 async function fetchProductionData() {
   try {

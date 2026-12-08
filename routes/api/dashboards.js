@@ -281,6 +281,7 @@ router.get('/till-approval', requireLogin, async (req, res) => {
     const [rows] = await db.query(`
       SELECT order_id, timestamp, actual_1, actual_4,
              india_designer, overseas_designer, dealer_name, client_name,
+             dropship_address,
              design_approval_status_from_client, remarks, remake_of,
              status_4, production_board, order_type, dispatch_days,
              delivery_due_date
@@ -307,6 +308,7 @@ router.get('/till-approval', requireLogin, async (req, res) => {
       Designer: r.india_designer || r.overseas_designer || '',
       Dealer_name: r.dealer_name,
       Client_name: r.client_name,
+      Dropship_Address: r.dropship_address || '',
       Design_Approval_Status_From_Client: r.design_approval_status_from_client || '',
       // What is already written against this order. The box saves this column
       // on every approval, so it has to open holding what is there - see
@@ -639,6 +641,13 @@ router.put('/till-approval/:id',
       remarks: remark,
     };
 
+    // Editable from here too, whether or not it was given at punch - see the
+    // punch form's own field for why it is optional there. Left out entirely
+    // when the box sends no answer, same as the RUSH fields above.
+    if (req.body.dropshipAddress !== undefined) {
+      updates.dropship_address = String(req.body.dropshipAddress).trim() || null;
+    }
+
     if (fileUrl) updates.approved_design = fileUrl;
     if (orderType) Object.assign(updates, orderType);
     if (approvalStatus === 'Rejected') updates.design_status = 'Rejected';
@@ -798,7 +807,7 @@ router.get('/production', requireLogin, async (req, res) => {
 
     const [rows] = await db.query(`
       SELECT order_id, timestamp, actual_2, remake_of,
-             dealer_name, client_name, india_designer, overseas_designer,
+             dealer_name, client_name, dropship_address, india_designer, overseas_designer,
              design_approval_status_from_client, status_4,
              order_type, dispatch_days, delivery_due_date,
              guest_name, paper_cutting, dye_status, block_status,
@@ -881,6 +890,7 @@ router.get('/production', requireLogin, async (req, res) => {
       Remake_Of: r.remake_of || '',
       Dealer_name: r.dealer_name,
       Client_name: r.client_name,
+      Dropship_Address: r.dropship_address || '',
       Designer: r.india_designer || r.overseas_designer || '',
       Design_Approval_Status_From_Client: r.design_approval_status_from_client,
       Guest_Name: r.guest_name || '',
@@ -1066,6 +1076,12 @@ router.put('/production/:id', requireLogin, async (req, res) => {
       updates.dispatch_days = Number.isInteger(n) && n >= 0 ? n : null;
     }
 
+    // Editable here too, whether or not it was given at punch - often it is
+    // not known yet by then. Nothing is written when the box sends no answer.
+    if (u.Dropship_Address !== undefined) {
+      updates.dropship_address = String(u.Dropship_Address || '').trim() || null;
+    }
+
     // Dye Status
     if (u.Dye_Status !== undefined) {
       updates.dye_status = u.Dye_Status;
@@ -1184,7 +1200,7 @@ router.get('/dispatch', requireLogin, async (req, res) => {
     // written down differently, so an order carrying one belongs here too.
     const [rows] = await db.query(`
       SELECT order_id, timestamp, remake_of,
-             dealer_name, client_name,
+             dealer_name, client_name, dropship_address,
              courier, ups_dhl_fedex_tracking_number,
              dispatch_ready_at, actual_4, status_4,
              invoice_number, invoice_amount, number_of_boxes,
@@ -1241,6 +1257,7 @@ router.get('/dispatch', requireLogin, async (req, res) => {
       Remade_As: remadeAs.get(r.order_id) || [],
       Dealer_name: r.dealer_name,
       Client_name: r.client_name,
+      Dropship_Address: r.dropship_address || '',
       Dispatch_Courier_Name: r.courier || '',
       Docket_No: r.ups_dhl_fedex_tracking_number || '',
       // When production handed it over. Filled the moment it lands here, so
@@ -1284,7 +1301,7 @@ router.put('/dispatch/:id', requireLogin, async (req, res) => {
     }
 
     const { courier, docket, invoiceNo, invoiceAmount, boxes, weight, volWeight,
-            userEmail, clientEmail, sendClientMail, sampleDetails } = req.body;
+            userEmail, clientEmail, sendClientMail, sampleDetails, dropshipAddress } = req.body;
     const orderId = req.params.id;
 
     // The modal no longer asks for a status: entering the courier and saving is
@@ -1314,6 +1331,7 @@ router.put('/dispatch/:id', requireLogin, async (req, res) => {
       number_of_boxes: num(boxes),
       weight,
       volumetric_weight: volWeight,
+      dropship_address: String(dropshipAddress || '').trim() || null,
     }, req.session.user || userEmail);
 
     // The dispatch date is when the parcel went, so only an order that has
@@ -1331,11 +1349,13 @@ router.put('/dispatch/:id', requireLogin, async (req, res) => {
         courier = ?, ups_dhl_fedex_tracking_number = ?, status_4 = ?,
         invoice_number = ?, invoice_amount = ?, number_of_boxes = ?,
         weight = ?, volumetric_weight = ?, dispatch_email = ?, sample_details = ?,
+        dropship_address = ?,
         actual_4 = CASE WHEN ? = 1 THEN COALESCE(actual_4, NOW()) ELSE NULL END,
         dispatch_updated_by = ?
       WHERE order_id = ?
     `, [courier, docket, status, invoiceNo, num(invoiceAmount), num(boxes), weight, volWeight,
-        mailTo || null, String(sampleDetails || '').trim() || null, gone, userEmail, orderId]);
+        mailTo || null, String(sampleDetails || '').trim() || null,
+        String(dropshipAddress || '').trim() || null, gone, userEmail, orderId]);
 
     // The dispatch notice. Only when the box is ticked - a saved edit to an
     // invoice number must never mail a client again - and only for a parcel
