@@ -234,10 +234,11 @@ CREATE TABLE IF NOT EXISTS envelope_linears (
   -- The tile's picture, which is the first design in the category. Small:
   -- about 10KB, not the 70KB the design itself weighs.
   cover MEDIUMBLOB,
-  -- The highest design number this category has EVER handed out. Not how many
-  -- it holds: delete the second of three and add another, and the new one has
-  -- to be a fourth. A code that has been read down a telephone cannot come
-  -- back next month meaning a different liner, so this only ever goes up.
+  -- RETIRED 8 December, when one prefix per category became one running
+  -- number for the whole catalogue. The counter it kept is now the single
+  -- app_settings row 'liner_code_next' - see nextLinerNumber() in
+  -- routes/api/envelopeLinears.js. Left in place rather than dropped: a
+  -- column nothing reads is a smaller risk than a migration nothing needs.
   code_next INT DEFAULT 0,
   -- Taken down without being destroyed, like the design catalogue.
   is_active TINYINT(1) DEFAULT 1,

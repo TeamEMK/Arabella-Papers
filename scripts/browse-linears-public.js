@@ -14,6 +14,7 @@ const os = require('os');
 const fs = require('fs');
 const net = require('net');
 const mysql = require('mysql2/promise');
+const { PREFIX } = require('../utils/linerCode');
 const { spawn, spawnSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
@@ -274,10 +275,21 @@ function freePort() {
       + ".map(i=>i.complete&&i.naturalWidth>0))").then(JSON.parse);
     check('and every picture really loads', pics.length > 0 && pics.every(Boolean),
       pics.filter(x => !x).length + ' of ' + pics.length + ' did not');
+    const codeFormat = new RegExp('^' + PREFIX + '-\\d{3,}$');
     check('each is named by its own code',
-      /^[A-Z]{2,3}-[A-Z]{2,3}-\d{2}$/.test(
-        await ev("document.querySelector('#field .piece .cap b').innerText")),
+      codeFormat.test(await ev("document.querySelector('#field .piece .cap b').innerText")),
       await ev("document.querySelector('#field .piece .cap b').innerText"));
+
+    // Since 8 December a code no longer says which category a design is in
+    // - one running number replaced the per-category prefix, at the
+    // office's own instruction - so what a search finds has to be checked
+    // against the database's own idea of the category now, not against a
+    // prefix the code itself used to carry.
+    const [floralCodes] = await db.query(
+      `SELECT i.code FROM envelope_linear_items i
+         JOIN envelope_linears c ON c.id = i.category_id
+        WHERE c.category = 'Floral & Botanical' AND i.is_active = 1`);
+    const floralSet = new Set(floralCodes.map(r => r.code));
 
     console.log(NL + 'Searching, from outside');
     await ev("var b=document.getElementById('q');b.value='blue flower';"
@@ -291,7 +303,7 @@ function freePort() {
     const hits = await ev(
       "JSON.stringify([...document.querySelectorAll('#field .piece .cap b')].map(e=>e.innerText))")
       .then(JSON.parse);
-    check('it finds the blue florals', hits.length > 0 && hits.every(c => /^CT-FB-/.test(c)), hits);
+    check('it finds the blue florals', hits.length > 0 && hits.every(c => floralSet.has(c)), hits);
     // Case-insensitive on purpose: the caption is uppercased in CSS and
     // innerText hands back what is RENDERED, not what is in the markup.
     const where = await ev("document.querySelector('#field .piece .cap').innerText");
@@ -310,17 +322,45 @@ function freePort() {
       return ev("JSON.stringify([...document.querySelectorAll('#field .piece .cap b')]"
         + ".map(e=>e.innerText))").then(JSON.parse);
     };
-    const one = await typeIt('CT-TS-07');
+    // One real design from Toile & Scenic, picked at run time - its code is
+    // whatever the catalogue happened to hand it, not a number this file can
+    // know in advance any more.
+    const [[toile]] = await db.query(
+      `SELECT i.code FROM envelope_linear_items i
+         JOIN envelope_linears c ON c.id = i.category_id
+        WHERE c.category = 'Toile & Scenic' AND i.is_active = 1
+        ORDER BY i.sort_order LIMIT 1`);
+    // A fragment, not the whole code - but it has to keep a letter as well
+    // as a digit, or looksLikeCode() does not read it as a name at all (see
+    // utils/linerTags.js) and it falls to the word search instead, which
+    // finds nothing. Dropping just the first character keeps one letter of
+    // the prefix and the whole number, which is as far as a fragment can be
+    // shortened now that there is no per-category prefix left to drop.
+    const fragment = toile.code.slice(1);
+
+    const one = await typeIt(toile.code);
     check('a whole code finds exactly that design',
-      one.length === 1 && one[0] === 'CT-TS-07', one);
-    const tail = await typeIt('ts-07');
-    check('and the end of one finds it too, however it is typed',
-      tail.length === 1 && tail[0] === 'CT-TS-07', tail);
-    // Half a code is still obviously a name, so it lists that category
-    // rather than falling through to the words and matching everything.
-    const half = await typeIt('CT-FB');
-    check('half a code lists that category',
-      half.length > 1 && half.every(c => /^CT-FB-/.test(c)), half.slice(0, 4));
+      one.length === 1 && one[0] === toile.code, one);
+    const tail = await typeIt(fragment);
+    check('and a fragment of one finds it too, however it is typed',
+      tail.length === 1 && tail[0] === toile.code, tail);
+    // THE THING THIS CHANGE GAVE UP. "CT-FB" used to list every Floral &
+    // Botanical design, because the prefix doubled as the category's own
+    // name. A flat APL-### carries no category in it at all, so there is no
+    // longer any prefix a dealer can type to browse a category by code -
+    // the sidebar and the word search are what do that now. Proved here as
+    // an absence rather than pretended away: the office's own prefix finds
+    // the whole catalogue, not one shelf of it.
+    // "APL-0" rather than the bare prefix: looksLikeCode needs a digit as
+    // well as a letter, so the bare prefix alone is not read as a code at
+    // all - it falls to the word search instead, and finds nothing, because
+    // no design is tagged "apl". Typed with a digit, it reaches every design
+    // whose number starts with a zero - hundreds of them, spread across
+    // every category, which is the point being proved.
+    const halfCode = await typeIt(PREFIX + '-0');
+    check('a part-code with no category in it reaches outside Floral & Botanical too',
+      halfCode.length > 1 && halfCode.some(c => !floralSet.has(c)),
+      halfCode.slice(0, 6));
     const none = await typeIt('zzzqqq');
     check('and nonsense still finds nothing', none.length === 0, none);
     await ev('clearSeek();');

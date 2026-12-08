@@ -69,6 +69,7 @@ const NL = String.fromCharCode(10);
   const app = require(path.join(ROOT, 'server.js'));
   const built = await require(path.join(ROOT, 'config/initDb.js')).ensureSchema();
   const db = require(path.join(ROOT, 'config/db.js'));
+  const { codeFor } = require(path.join(ROOT, 'utils/linerCode'));
 
   // ──────────────────────────────────────────────
   console.log(NL + 'The structure is seeded, so the tab is not empty on day one');
@@ -242,6 +243,15 @@ const NL = String.fromCharCode(10);
   check('each design links to Drive, not to us',
     inside.json.items.every(i => /^https:\/\/drive\.test\//.test(i.url)),
     inside.json.items.map(i => i.url));
+  // What the NEXT design here would be called - one counter for the whole
+  // catalogue, so this has nothing to do with Floral & Botanical only
+  // holding two designs; it is whatever the highest number anywhere is, +1.
+  const [[highestNow]] = await db.query(
+    `SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(code, '-', -1) AS UNSIGNED)), 0) AS n
+       FROM envelope_linear_items WHERE code REGEXP '-[0-9]+$'`);
+  check('and it previews the next code before anybody uploads',
+    inside.json.nextCode === codeFor(Number(highestNow.n) + 1),
+    { got: inside.json.nextCode, want: codeFor(Number(highestNow.n) + 1) });
 
   check('an unknown category 404s',
     (await getJson('/api/envelope-linears/category/999999')).status === 404);
@@ -365,6 +375,18 @@ const NL = String.fromCharCode(10);
     + 'V1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx'
     + '8vP09fb3+Pn6/9oACAEBAAA/APn+iiiigD//2Q==';
 
+  // One counter for the whole catalogue since 8 December, not one per
+  // category - so "the next number" is whatever this fixture database has
+  // already handed out (the CD-0x rows seeded above included), read back
+  // from the table rather than assumed to start at one.
+  const highestSoFar = async () => {
+    const [[row]] = await db.query(
+      `SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(code, '-', -1) AS UNSIGNED)), 0) AS n
+         FROM envelope_linear_items WHERE code REGEXP '-[0-9]+$'`);
+    return Number(row.n) || 0;
+  };
+  const before = await highestSoFar();
+
   const putIn = await go('/api/envelope-linears/' + made.id + '/items', {
     method: 'POST', headers: { cookie: jar, 'Content-Type': 'application/json' },
     body: JSON.stringify({ image: JPEG, thumb: JPEG, name: 'Suite design', width: 2, height: 2 }),
@@ -373,13 +395,14 @@ const NL = String.fromCharCode(10);
   // Named as it is stored, so nothing is ever called "Design 7" in twenty-one
   // different categories at once.
   check('and it is given a name of its own on the way in',
-    putIn.code === 'SS-SL-01', putIn.code);
+    putIn.code === codeFor(before + 1), { got: putIn.code, want: codeFor(before + 1) });
 
   const second = await go('/api/envelope-linears/' + made.id + '/items', {
     method: 'POST', headers: { cookie: jar, 'Content-Type': 'application/json' },
     body: JSON.stringify({ image: JPEG, thumb: JPEG }),
   }).then(r => r.json());
-  check('the next one takes the next number', second.code === 'SS-SL-02', second.code);
+  check('the next one takes the next number',
+    second.code === codeFor(before + 2), { got: second.code, want: codeFor(before + 2) });
 
   // Deleting the second and adding another must give a third, not a second
   // second: a code that has been read out to somebody cannot come back
@@ -389,7 +412,8 @@ const NL = String.fromCharCode(10);
     method: 'POST', headers: { cookie: jar, 'Content-Type': 'application/json' },
     body: JSON.stringify({ image: JPEG, thumb: JPEG }),
   }).then(r => r.json());
-  check('a number is never handed out twice', third.code === 'SS-SL-03', third.code);
+  check('a number is never handed out twice',
+    third.code === codeFor(before + 3), { got: third.code, want: codeFor(before + 3) });
   await go('/api/envelope-linears/item/' + third.id, { method: 'DELETE', headers: { cookie: jar } });
 
   // Somebody naming one by hand means it.

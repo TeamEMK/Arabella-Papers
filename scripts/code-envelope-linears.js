@@ -5,8 +5,9 @@
  *   node scripts/code-envelope-linears.js --write    # do it
  *   node scripts/code-envelope-linears.js --write --db arabella_envlin_browse
  *
- * CT-FB-01 is the first design in Floral & Botanical, which is in Classic &
- * Traditional. See utils/linerCode.js for where the letters come from.
+ * APL-001 is the first design in the catalogue, APL-002 the second, straight
+ * through every category - one running number since the 8 December
+ * renumbering, not one prefix per category. See utils/linerCode.js.
  *
  * Only ever fills in a blank. A code that is already on a row is left exactly
  * as it is, because a code that has been read out to a customer has to go on
@@ -18,7 +19,7 @@
  */
 require('dotenv').config();
 const mysql = require('mysql2/promise');
-const { codeFor, clashes } = require('../utils/linerCode');
+const { codeFor } = require('../utils/linerCode');
 const { connectLive } = require('../utils/liveDb');
 
 const WRITE = process.argv.includes('--write');
@@ -41,17 +42,21 @@ const NL = String.fromCharCode(10);
   console.log('Database: ' + (LIVE ? 'LIVE' : DB));
 
   const [cats] = await conn.query(
-    `SELECT id, section, category FROM envelope_linears
+    `SELECT id, category FROM envelope_linears
       ORDER BY section_order, sort_order, id`);
 
-  // Two categories sharing a prefix would mean two designs sharing a code,
-  // and a code that means two things is worse than no code at all. Stopped
-  // here rather than written and found later.
-  const bad = clashes(cats.map(c => [c.section, c.category]));
-  if (bad.length) {
-    console.error(NL + 'Two categories would share a prefix, so nothing was written:');
-    bad.forEach(b => console.error('  ' + b));
-    process.exit(1);
+  // The highest number already handed out ANYWHERE, so a re-run after
+  // somebody deleted one of four hundred adds the next one rather than
+  // reusing the gap - the one counter is for the whole catalogue now, not
+  // one per category.
+  const [[floor]] = await conn.query(
+    "SELECT value FROM app_settings WHERE name = 'liner_code_next'");
+  let highest = Number((floor && floor.value) || 0);
+  const [allRows] = await conn.query(
+    "SELECT code FROM envelope_linear_items WHERE code REGEXP '-[0-9]+$'");
+  for (const r of allRows) {
+    const m = /-(\d+)$/.exec(String(r.code || ''));
+    if (m) highest = Math.max(highest, Number(m[1]));
   }
 
   let named = 0, already = 0;
@@ -63,26 +68,18 @@ const NL = String.fromCharCode(10);
         WHERE category_id = ? ORDER BY sort_order, id`, [cat.id]);
     if (!rows.length) continue;
 
-    // The highest number already handed out in this category, so a re-run
-    // after somebody deleted the fifth of eighteen adds a nineteenth rather
-    // than quietly reusing the gap.
-    let highest = 0;
-    for (const r of rows) {
-      const m = /-(\d+)$/.exec(String(r.code || ''));
-      if (m) highest = Math.max(highest, Number(m[1]));
-    }
-
+    let here = 0;
     for (const r of rows) {
       if (String(r.code || '').trim()) { already++; continue; }
       highest++;
-      const code = codeFor(cat.section, cat.category, highest);
+      const code = codeFor(highest);
       plan.push([r.id, code]);
       named++;
+      here++;
     }
-    const first = plan.length ? plan[plan.length - 1][1] : '';
-    if (first) {
+    if (here) {
       console.log('  ' + String(cat.category).padEnd(36)
-        + rows.length + ' designs, up to ' + first);
+        + rows.length + ' designs, ' + here + ' newly named, up to ' + plan[plan.length - 1][1]);
     }
   }
 
@@ -100,7 +97,7 @@ const NL = String.fromCharCode(10);
     await conn.query('UPDATE envelope_linear_items SET code = ? WHERE id = ?', [code, id]);
   }
 
-  // Each category remembers how far it got, so the next design added through
+  // The catalogue remembers how far it got, so the next design added through
   // the screen carries on from here rather than starting again.
   //
   // Run EVERY time, not only when something was named. A database whose
@@ -108,11 +105,12 @@ const NL = String.fromCharCode(10);
   // on a counter of zero, and the first design added after the first
   // deletion would be handed a number that was already in use.
   await conn.query(
-    `UPDATE envelope_linears c
-        SET code_next = GREATEST(COALESCE(c.code_next, 0), COALESCE((
-              SELECT MAX(CAST(SUBSTRING_INDEX(i.code, '-', -1) AS UNSIGNED))
-                FROM envelope_linear_items i
-               WHERE i.category_id = c.id AND i.code REGEXP '-[0-9]+$'), 0))`);
+    `INSERT INTO app_settings (name, value, updated_by)
+     VALUES ('liner_code_next', ?, 'code-envelope-linears.js')
+     ON DUPLICATE KEY UPDATE
+       value = GREATEST(CAST(value AS UNSIGNED), VALUES(value)),
+       updated_by = VALUES(updated_by)`,
+    [String(highest)]);
 
   // Said back from the table rather than from the plan: the point of the
   // check is that the rows really are all different, not that the list we

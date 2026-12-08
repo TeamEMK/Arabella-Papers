@@ -314,6 +314,11 @@ async function seedAddOns() {
  * since changed must not be put back.
  */
 const SETTING_SEED = [
+  // One counter for every liner code in the catalogue - see
+  // routes/api/envelopeLinears.js's nextLinerNumber(). INSERT IGNORE, so a
+  // database that already has one (live, after the 8 December renumber) is
+  // left exactly where it was rather than put back to zero.
+  ['liner_code_next', '0'],
   // Order Quantity is compulsory on a punch. The office asked to be able to
   // relax that themselves rather than come back for a code change.
   ['order_quantity_required', '1'],

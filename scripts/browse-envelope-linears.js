@@ -17,6 +17,7 @@ const fs = require('fs');
 const net = require('net');
 const mysql = require('mysql2/promise');
 const { spawn } = require('child_process');
+const { PREFIX } = require('../utils/linerCode');
 
 const ROOT = path.join(__dirname, '..');
 const TEST_DB = process.env.ENVLIN_DB || 'arabella_envlin_browse';
@@ -322,15 +323,20 @@ function freePort() {
       + ".map(e=>e.innerText.trim()))").then(JSON.parse);
     check('the six on screen are all different',
       new Set(labels).size === labels.length, labels);
+    // Since 8 December the name is one running number for the whole
+    // catalogue, not a prefix per category - so the shape to check is the
+    // office's own PREFIX, and WHICH one is first is read off the list
+    // itself rather than assumed.
+    const codeFormat = new RegExp('^' + PREFIX + '-\\d{3,}$');
     check('and each says where it lives',
-      labels.every(l => /^SS-ED-\d{2}$/.test(l)), labels);
+      labels.every(l => codeFormat.test(l)), labels);
     check('the lightbox caption uses the same name', await (async () => {
       await ev("document.querySelector('#el_body .el-design').click();");
       await sleep(600);
       const cap = await ev("document.getElementById('el_lbCap').innerText");
       await ev('el_lbClose(null, true);');
       await sleep(200);
-      return /^SS-ED-01/.test(cap || '');
+      return (cap || '').startsWith(labels[0]);
     })());
 
     console.log(NL + 'Back returns to the list');

@@ -10,6 +10,43 @@ const {
 } = require('../../utils/linerTags');
 
 // ══════════════════════════════════════════════════════
+// THE NEXT CODE, ACROSS THE WHOLE CATALOGUE
+//
+// One counter now, not one per category - the office renumbered everything
+// to a single running APL-### on 8 December and asked for new designs to
+// keep the same one sequence rather than each category starting its own.
+//
+// Kept in app_settings rather than a column on envelope_linears, because it
+// answers to the catalogue as a whole and no single category's row is the
+// right place to keep something that belongs to all of them.
+//
+// THE MAX IS STILL CONSULTED, the same reason it always was: a row named by
+// hand, or the counter not having caught up with a direct SQL edit, must not
+// hand out a number that is already on a design somewhere.
+// ══════════════════════════════════════════════════════
+async function nextLinerNumber() {
+  const [[setting]] = await db.query(
+    "SELECT value FROM app_settings WHERE name = 'liner_code_next'");
+  const floor = Number((setting && setting.value) || 0);
+  const [[used]] = await db.query(
+    `SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(code, '-', -1) AS UNSIGNED)), 0) AS n
+       FROM envelope_linear_items WHERE code REGEXP '-[0-9]+$'`);
+  return Math.max(floor, Number(used.n) || 0) + 1;
+}
+
+/** Remembered before anything else can be added, so two designs arriving
+ * close together cannot be handed the same number. */
+async function rememberLinerNumber(n) {
+  await db.query(
+    `INSERT INTO app_settings (name, value, updated_by)
+     VALUES ('liner_code_next', ?, 'system')
+     ON DUPLICATE KEY UPDATE
+       value = GREATEST(CAST(value AS UNSIGNED), VALUES(value)),
+       updated_by = VALUES(updated_by)`,
+    [String(n)]);
+}
+
+// ══════════════════════════════════════════════════════
 // ENVELOPE LINEARS
 //
 // Five sections, twenty-one categories, and about three hundred designs
@@ -169,7 +206,7 @@ router.get('/category/:id', requireLogin, async (req, res) => {
       return res.status(400).json({ success: false, error: 'No such category.' });
     }
     const [[cat]] = await db.query(
-      `SELECT id, section, category, code_next FROM envelope_linears
+      `SELECT id, section, category FROM envelope_linears
         WHERE id = ? AND is_active = 1`, [id]);
     if (!cat) return res.status(404).json({ success: false, error: 'No such category.' });
 
@@ -182,21 +219,15 @@ router.get('/category/:id', requireLogin, async (req, res) => {
         ORDER BY sort_order, id`, [id]);
 
     // What the NEXT design put in here will be called, worked out the same
-    // way the upload itself works it out - off the counter that only goes
-    // up, not off how many are in the category. Sent so the screen can say
-    // it BEFORE anybody uploads: a code somebody is about to live with is
-    // worth seeing while there is still time to object to it.
-    const used = rows.reduce((top, r) => {
-      const m = /-(\d+)$/.exec(String(r.code || ''));
-      return m ? Math.max(top, Number(m[1])) : top;
-    }, 0);
-
+    // way the upload itself works it out - off the one counter for the whole
+    // catalogue, not off how many are in this category. Sent so the screen
+    // can say it BEFORE anybody uploads: a code somebody is about to live
+    // with is worth seeing while there is still time to object to it.
     res.json({
       success: true,
       section: cat.section,
       category: cat.category,
-      nextCode: codeFor(cat.section, cat.category,
-        Math.max(Number(cat.code_next) || 0, used) + 1),
+      nextCode: codeFor(await nextLinerNumber()),
       items: rows.map(r => ({
         id: r.id, code: r.code, name: r.name, page: r.source_page,
         url: r.file_url, width: r.width, height: r.height,
@@ -515,7 +546,7 @@ router.post('/:id/items', requireLogin, canManage, async (req, res) => {
       return res.status(400).json({ success: false, error: 'No such category.' });
     }
     const [[cat]] = await db.query(
-      'SELECT id, section, category, code_next FROM envelope_linears WHERE id = ?', [id]);
+      'SELECT id, section, category FROM envelope_linears WHERE id = ?', [id]);
     if (!cat) return res.status(404).json({ success: false, error: 'No such category.' });
 
     const b = req.body || {};
@@ -527,25 +558,14 @@ router.post('/:id/items', requireLogin, canManage, async (req, res) => {
     const [[last]] = await db.query(
       'SELECT COALESCE(MAX(sort_order), -1) AS n FROM envelope_linear_items WHERE category_id = ?', [id]);
 
-    // The name it will be quoted by: CT-FB-19 for the nineteenth liner in
-    // Floral & Botanical.
+    // The name it will be quoted by: APL-496 for whatever the catalogue's
+    // next design is, wherever it lands - see nextLinerNumber() above for why
+    // that is one counter for everything rather than one per category.
     //
-    // Counted off the category's OWN counter, not off what is in the table.
-    // The highest code in the table was the obvious way and it is wrong:
-    // delete the second of three and the highest drops back to one, so the
-    // next design added is handed a second SS-SL-02 - and a code somebody
-    // read down a telephone last month now means a different liner. My own
-    // test caught that; the counter only ever goes up.
-    //
-    // The MAX is still consulted, for rows that were named before the counter
-    // existed. Whatever was typed wins over both, because somebody naming one
+    // Whatever was typed wins over the counter, because somebody naming one
     // by hand means it.
-    const [[used]] = await db.query(
-      `SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(code, '-', -1) AS UNSIGNED)), 0) AS n
-         FROM envelope_linear_items
-        WHERE category_id = ? AND code REGEXP '-[0-9]+$'`, [id]);
-    const nextNumber = Math.max(Number(cat.code_next) || 0, Number(used.n) || 0) + 1;
-    const code = clean(b.code, 60) || codeFor(cat.section, cat.category, nextNumber);
+    const nextNumber = await nextLinerNumber();
+    const code = clean(b.code, 60) || codeFor(nextNumber);
 
     // The words it will be found by. The browser sends the colours it saw
     // on the canvas as plain numbers and they are named here, so there is
@@ -566,11 +586,7 @@ router.post('/:id/items', requireLogin, canManage, async (req, res) => {
        full.mime, full.bytes, thumb.bytes,
        Number(b.width) || 0, Number(b.height) || 0, Number(last.n) + 1, tags]);
 
-    // Remembered before anything else can be added, so two designs arriving
-    // close together cannot be handed the same number.
-    await db.query(
-      'UPDATE envelope_linears SET code_next = GREATEST(COALESCE(code_next, 0), ?) WHERE id = ?',
-      [nextNumber, id]);
+    await rememberLinerNumber(nextNumber);
 
     // The tile shows its first design, so a category that had none now has a
     // cover. Only when it has none: replacing it on every upload would make

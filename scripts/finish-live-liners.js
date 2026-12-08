@@ -1,31 +1,42 @@
 /**
- * Names and tags the liners on LIVE, when Node cannot reach it.
+ * RETIRED 8 December - read this before running it.
+ *
+ * It was built for one afternoon's problem: on 15 November, with 316 designs
+ * freshly imported, mysql2 could not get through to Railway from this
+ * office, and Python's pymysql could. That workaround has not been needed
+ * since - every session this December has reached live over plain Node - and
+ * the naming scheme it codes against has been replaced: a prefix per
+ * category (CT-FB-01) became one running number for the whole catalogue
+ * (APL-001...) on 8 December, kept in app_settings rather than a per-category
+ * column, and utils/linerCode.js no longer has the clashes() check this file
+ * calls.
+ *
+ * If Node genuinely cannot reach live again, this needs re-writing to the
+ * new scheme first - it would otherwise hand out CT-xx codes nobody asked
+ * for any more, or throw on the first call to clashes(). Until then,
+ * scripts/code-envelope-linears.js --live is the one that works.
+ *
+ * What follows is kept as the record of how the bridge worked, not as
+ * something to run.
  *
  *   node scripts/finish-live-liners.js            # say what it would do
  *   node scripts/finish-live-liners.js --write
  *
- * WHY THIS EXISTS AT ALL.
- *
- * On 15 November, with 316 designs freshly imported, mysql2 could not get
- * through to Railway from this office: TCP connected in 620ms and then every
- * handshake died, 21 seconds each, ETIMEDOUT or ER_NET_READ_INTERRUPTED,
- * with ssl on, ssl off, insecureAuth and keepalive off all behaving the
- * same. Python's pymysql connected over the identical path in 3.9 seconds
- * and ran the whole import. So it is the driver, not the line.
- *
  * Rather than write the naming rule a second time in Python - two rules that
- * agree until the day one of them is edited - this keeps the rules where
- * they live and swaps only the TRANSPORT:
+ * agree until the day one of them is edited - this kept the rules where they
+ * lived and swapped only the TRANSPORT:
  *
  *   Python reads  ->  JSON  ->  Node decides  ->  JSON  ->  Python writes
  *
- * utils/linerCode.js still decides what a liner is called and
- * utils/linerTags.js still decides what colour a colour is. Python carries
- * bytes and nothing else.
- *
- * Only ever fills a blank. A code or a tag already on a row is left exactly
- * as it is, so this can be run again after any import.
+ * Only ever filled a blank. A code or a tag already on a row was left exactly
+ * as it was, so this could be run again after any import.
  */
+console.error(
+  'scripts/finish-live-liners.js is retired - see the comment at the top of ' +
+  'the file. Use scripts/code-envelope-linears.js --live instead.');
+process.exit(1);
+
+// eslint-disable-next-line no-unreachable
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

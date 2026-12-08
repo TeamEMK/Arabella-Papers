@@ -228,8 +228,8 @@ function bareCode(v) {
 /**
  * Is this somebody typing a design's own name rather than describing one?
  *
- * Letters AND a digit. "blue flower" has no digit, "07" has no letters, and
- * "CT-TS-07" has both - which is what a liner is called.
+ * Letters AND a digit. "blue flower" has no digit, "007" has no letters, and
+ * "APL-007" has both - which is what a liner is called.
  */
 function looksLikeCode(query) {
   const bare = bareCode(query);
@@ -239,12 +239,9 @@ function looksLikeCode(query) {
 /**
  * Does this design answer to that name?
  *
- * Anywhere in the code, not only at the front, so "TS-07" finds CT-TS-07
- * without anybody having to remember which section it was in. Kept apart
- * from the words search on purpose: "CT-TS-07" broken into words is "ct",
- * "ts" and "07", all too short to search on, and a phrase with nothing
- * searchable in it matches EVERYTHING - which is how a search for one
- * design would have returned the whole book.
+ * Anywhere in the code, not only at the front, so "007" finds APL-007
+ * without anybody having to type the prefix. Kept apart from the words
+ * search on purpose - see utils/linerCode.js for the catalogue's own prefix.
  */
 function codeMatches(query, code) {
   const want = bareCode(query);
