@@ -249,6 +249,13 @@ const SECTIONS = [
     rule: (role, domain) => role === 'SuperAdmin' || domain === 'Head',
   },
   {
+    // What a designer's own numbers look like, pulled out of the orders
+    // they have already touched - turnaround, revisions, and how often the
+    // client's answer is a clean approval rather than a modification.
+    id: 'designerScoring', group: 'Admin', name: 'Designer Scoring', icon: 'fa-ranking-star',
+    rule: (role, domain) => role === 'SuperAdmin' || domain === 'Head',
+  },
+  {
     // What goes up here is what the client's customers see on /catalogue,
     // which needs no login - so it is kept to the people who already decide
     // what the office shows the outside world.

@@ -1,0 +1,187 @@
+<%# Designer Scoring — turnaround, revisions and approval outcome, per designer %>
+<div class="container-fluid py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="mb-0 text-dark fw-bold"><i class="fas fa-ranking-star me-2"></i>Designer Scoring</h3>
+    <button class="btn btn-outline-dark smooth-ui text-dark fw-bold" onclick="refreshBoard(this, dsFetch, 'designers')">
+      <i class="fas fa-sync-alt me-1"></i> Refresh
+    </button>
+  </div>
+
+  <div class="card bg-light-glass mb-3 shadow-sm">
+    <div class="card-body p-2">
+      <div class="row g-2 align-items-end text-dark">
+        <div class="col-6 col-md-3">
+          <label class="form-label fw-bold small mb-0">From</label>
+          <input type="date" id="ds_from" class="form-control form-control-sm" onchange="dsFetch()">
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label fw-bold small mb-0">To</label>
+          <input type="date" id="ds_to" class="form-control form-control-sm" onchange="dsFetch()">
+        </div>
+        <div class="col-12 col-md-6 small text-muted">
+          Leave both blank for every order on record.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- THE SCORE IS A WEIGHTED GUESS, NOT A FACT.
+       Turnaround, quality and volume pull against each other - a designer who
+       takes the hardest orders looks slower than one who only takes quick
+       ones - so the weights are the office's own call, not a fixed formula.
+       Three sliders, not one, because "better" means something different to
+       every manager who opens this. -->
+  <div class="card bg-light-glass mb-3 shadow-sm">
+    <div class="card-body p-2">
+      <div class="row g-3 align-items-center text-dark">
+        <div class="col-12 col-md-4">
+          <label class="form-label fw-bold small mb-0">Turnaround weight <span id="ds_wT_val">40</span></label>
+          <input type="range" class="form-range" id="ds_wT" min="0" max="100" value="40" oninput="dsRecompute()">
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="form-label fw-bold small mb-0">Quality weight <span id="ds_wQ_val">40</span></label>
+          <input type="range" class="form-range" id="ds_wQ" min="0" max="100" value="40" oninput="dsRecompute()">
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="form-label fw-bold small mb-0">Volume weight <span id="ds_wV_val">20</span></label>
+          <input type="range" class="form-range" id="ds_wV" min="0" max="100" value="20" oninput="dsRecompute()">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card bg-light-glass shadow-lg">
+    <div class="card-header bg-transparent border-0 d-flex justify-content-between align-items-center">
+      <h5 class="mb-0 text-dark fw-bold"><i class="fas fa-list-ul me-2"></i>Designers</h5>
+      <span class="text-muted small" id="ds_count"></span>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive" style="max-height:65vh;overflow:auto;">
+        <table class="mcard table table-hover table-sm mb-0 align-middle">
+          <thead class="table-dark">
+            <tr>
+              <th style="position:sticky;top:0;z-index:1020;background:#212529;color:white;border-top:0;cursor:pointer;" onclick="dsSort('Designer')">Designer</th>
+              <th style="position:sticky;top:0;z-index:1020;background:#212529;color:white;border-top:0;cursor:pointer;" onclick="dsSort('Orders')">Orders</th>
+              <th style="position:sticky;top:0;z-index:1020;background:#212529;color:white;border-top:0;cursor:pointer;" onclick="dsSort('Rush_Orders')">RUSH</th>
+              <th style="position:sticky;top:0;z-index:1020;background:#212529;color:white;border-top:0;cursor:pointer;" onclick="dsSort('On_Time_Percent')" title="Only counted among orders with a deadline we can read back">On-Time %</th>
+              <th style="position:sticky;top:0;z-index:1020;background:#212529;color:white;border-top:0;cursor:pointer;" onclick="dsSort('Avg_Revisions')">Avg Revisions</th>
+              <th style="position:sticky;top:0;z-index:1020;background:#212529;color:white;border-top:0;cursor:pointer;" onclick="dsSort('Clean_Approval_Percent')" title="Final Approval For Production without a Modification Needed in between">Clean Approval %</th>
+              <th style="position:sticky;top:0;z-index:1020;background:#212529;color:white;border-top:0;cursor:pointer;" onclick="dsSort('Score')">Score</th>
+            </tr>
+          </thead>
+          <tbody id="ds_tbody">
+            <tr><td colspan="7" class="text-center py-4"><i class="fas fa-spinner fa-spin me-2"></i>Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var ds_esc = v => String(v == null ? '' : v)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+var ds_pct = v => (v === null || v === undefined) ? '—' : v + '%';
+
+var ds_rows = [];
+var ds_sortCol = 'Score';
+var ds_sortDir = -1;
+
+function dsRecompute() {
+  document.getElementById('ds_wT_val').textContent = document.getElementById('ds_wT').value;
+  document.getElementById('ds_wQ_val').textContent = document.getElementById('ds_wQ').value;
+  document.getElementById('ds_wV_val').textContent = document.getElementById('ds_wV').value;
+
+  const wT = Number(document.getElementById('ds_wT').value);
+  const wQ = Number(document.getElementById('ds_wQ').value);
+  const wV = Number(document.getElementById('ds_wV').value);
+  const total = wT + wQ + wV;
+
+  // Volume is relative to the busiest designer in the same window - 50
+  // orders means nothing on its own, only next to what everybody else
+  // carried in the same stretch.
+  const maxOrders = Math.max(1, ...ds_rows.map(r => r.Orders));
+
+  ds_rows.forEach(r => {
+    const turn = r.On_Time_Percent;
+    const qual = r.Clean_Approval_Percent;
+    const vol = (r.Orders / maxOrders) * 100;
+
+    // A rate with nothing to measure it against is left out of the blend
+    // rather than counted as a zero - a designer with no judged turnaround
+    // yet should not look like one who was judged and failed every time.
+    let sum = 0, weight = 0;
+    if (turn !== null && wT > 0) { sum += turn * wT; weight += wT; }
+    if (qual !== null && wQ > 0) { sum += qual * wQ; weight += wQ; }
+    if (wV > 0) { sum += vol * wV; weight += wV; }
+
+    r.Score = weight > 0 ? Math.round((sum / weight) * 10) / 10 : null;
+  });
+
+  dsRender();
+}
+
+function dsSort(col) {
+  if (ds_sortCol === col) ds_sortDir = -ds_sortDir;
+  else { ds_sortCol = col; ds_sortDir = col === 'Designer' ? 1 : -1; }
+  dsRender();
+}
+
+function dsRender() {
+  const tbody = document.getElementById('ds_tbody');
+  document.getElementById('ds_count').textContent = ds_rows.length
+    ? ds_rows.length + ' designer' + (ds_rows.length === 1 ? '' : 's') : '';
+
+  if (!ds_rows.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted">No orders in this range.</td></tr>';
+    return;
+  }
+
+  const sorted = [...ds_rows].sort((a, b) => {
+    const av = a[ds_sortCol], bv = b[ds_sortCol];
+    if (av === null || av === undefined) return 1;
+    if (bv === null || bv === undefined) return -1;
+    if (typeof av === 'string') return av.localeCompare(bv) * ds_sortDir;
+    return (av - bv) * ds_sortDir;
+  });
+
+  tbody.innerHTML = sorted.map(r =>
+    '<tr>'
+    + '<td class="fw-bold">' + ds_esc(r.Designer) + '</td>'
+    + '<td>' + r.Orders + '</td>'
+    + '<td>' + r.Rush_Orders + '</td>'
+    + '<td>' + ds_pct(r.On_Time_Percent)
+      + (r.Judged_For_Turnaround ? '' : ' <span class="text-muted small">(no deadline on record)</span>') + '</td>'
+    + '<td>' + (r.Avg_Revisions === null ? '—' : r.Avg_Revisions) + '</td>'
+    + '<td>' + ds_pct(r.Clean_Approval_Percent)
+      + (r.Responded ? '' : ' <span class="text-muted small">(none answered yet)</span>') + '</td>'
+    + '<td><span class="badge bg-' + (r.Score === null ? 'secondary' : r.Score >= 70 ? 'success' : r.Score >= 40 ? 'warning text-dark' : 'danger')
+      + '">' + (r.Score === null ? '—' : r.Score) + '</span></td>'
+    + '</tr>').join('');
+}
+
+window.dsFetch = async function () {
+  const tbody = document.getElementById('ds_tbody');
+  tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4"><i class="fas fa-spinner fa-spin me-2"></i>Loading...</td></tr>';
+
+  const from = document.getElementById('ds_from').value;
+  const to = document.getElementById('ds_to').value;
+  const qs = [];
+  if (from) qs.push('from=' + encodeURIComponent(from));
+  if (to) qs.push('to=' + encodeURIComponent(to));
+
+  const json = await fetch('/api/designer-scoring' + (qs.length ? '?' + qs.join('&') : '')).then(r => r.json());
+  if (!json.success) {
+    ds_rows = [];
+    tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-danger">'
+      + ds_esc(json.error || 'Could not load this.') + '</td></tr>';
+    return 0;
+  }
+
+  ds_rows = json.data || [];
+  dsRecompute();
+  return ds_rows.length;
+};
+
+dsFetch();
+</script>
