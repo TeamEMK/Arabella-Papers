@@ -11,7 +11,7 @@ document.getElementById('analyticsRoot').innerHTML = `
       <button class="btn btn-info smooth-ui text-dark" onclick="anOpenList('Reorder')"><i class="fas fa-rotate-left me-1"></i> Re-Order <span class="badge bg-light text-dark ms-1" id="an_cnt_Reorder">0</span></button>
       <button class="btn btn-secondary smooth-ui" onclick="anOpenList('Sample')"><i class="fas fa-swatchbook me-1"></i> Printed Sample <span class="badge bg-light text-dark ms-1" id="an_cnt_Sample">0</span></button>
       <button class="btn btn-warning smooth-ui text-dark" title="Past the days given for dispatch, or more than 10 days on the board where no days were set" onclick="anOpenList('Delay')"><i class="fas fa-clock me-1"></i> Delay Order <span class="badge bg-dark text-white ms-1" id="an_cnt_Delay">0</span></button>
-      <button class="btn btn-danger smooth-ui" title="Marked RUSH at the punch, or made one later" onclick="anOpenList('Rush')"><i class="fas fa-bolt me-1"></i> Rush Order <span class="badge bg-light text-dark ms-1" id="an_cnt_Rush">0</span></button>
+      <button class="btn btn-danger smooth-ui" title="Marked RUSH at the punch, still on the production board (part of the In Production count)" onclick="anOpenList('Rush')"><i class="fas fa-bolt me-1"></i> Rush Order <span class="badge bg-light text-dark ms-1" id="an_cnt_Rush">0</span></button>
       <button class="btn btn-outline-dark smooth-ui" onclick="refreshBoard(this, fetchAnalytics, 'orders')"><i class="fas fa-sync-alt me-1"></i> Refresh</button>
     </div>
   </div>
@@ -238,12 +238,13 @@ function an_isDelayed(order) {
 // OnBoard already excludes anything dispatched, so that is not tested twice.
 function an_inList(order, key) {
   if (key === 'Delay') return an_isDelayed(order);
-  // Rush is a fact about the order itself, set at the punch (or added later) -
-  // not a workflow stage. Every rush order counts here, however far along it
-  // is, which is the whole point: "how many have we taken as RUSH" does not
-  // stop being true once a job reaches production or goes out the door.
-  if (key === 'Rush') return !!order.IsRush;
   if (!order.OnBoard) return false;
+  // Rush is a fact about the order itself, set at the punch (or added later),
+  // not a client status - so it is tested on its own rather than matched
+  // against the key the way Reprint/Reorder/Sample are. Still scoped to
+  // OnBoard like the rest of this list: still to make, on the live
+  // production board right now, the same 115 the card above is counting.
+  if (key === 'Rush') return !!order.IsRush;
   return (order.ClientStatus || '').trim().toLowerCase() === key.toLowerCase();
 }
 
@@ -264,7 +265,7 @@ function anOpenList(key) {
     ? 'Past the days it was given for dispatch, or — where no days were set — more than '
       + AN_DELAY_DAYS + ' days on the production board. Longest wait first. Click a row for the reason.'
     : key === 'Rush'
-    ? 'Every order marked RUSH at the punch, whatever stage it has reached since. Not filtered by the dates above. Click a row for details.'
+    ? 'Orders marked RUSH at the punch that are still on the production board right now — what has already gone out is not counted. Not filtered by the dates above. Click a row for details.'
     : 'Still to make — what has already gone out is not counted. Not filtered by the dates above. Click a row for details.';
   document.getElementById('an_listSearch').value = '';
   anDrawList();
