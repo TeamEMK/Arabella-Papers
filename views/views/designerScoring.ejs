@@ -50,6 +50,16 @@
     </div>
   </div>
 
+  <div class="alert alert-light border mb-3 text-dark small">
+    <i class="fas fa-circle-info me-1 text-primary"></i>
+    <b>Score ka matlab:</b> teen cheezein mila ke ek number banta hai —
+    <b>On-Time %</b> (jitna khud promise kiya usse pehle ya time pe design diya),
+    <b>Clean Approval %</b> (client ne bina Modification Needed ke seedha approve kiya),
+    aur <b>Volume</b> (iska kaam, sabse zyada orders karne wale designer ke mukable kitna hai, 0-100 mein).
+    Upar ke teen sliders se tay hota hai in teeno ko kitna weight dena hai — slider badlo, Score turant badal jayega.
+    Jis designer ka koi number abhi calculate nahi ho paaya (jaise koi order client se wapas hi nahi aaya), uss cheez ko score mein <u>shaamil nahi</u> kiya jaata — use zero maan ke saza nahi di jaati.
+  </div>
+
   <div class="card bg-light-glass shadow-lg">
     <div class="card-header bg-transparent border-0 d-flex justify-content-between align-items-center">
       <h5 class="mb-0 text-dark fw-bold"><i class="fas fa-list-ul me-2"></i>Designers</h5>
@@ -116,6 +126,9 @@ function dsRecompute() {
     if (wV > 0) { sum += vol * wV; weight += wV; }
 
     r.Score = weight > 0 ? Math.round((sum / weight) * 10) / 10 : null;
+    // Kept on the row so the badge can say exactly what went into it -
+    // the volume number especially is not written anywhere else on screen.
+    r._volumeScore = Math.round(vol * 10) / 10;
   });
 
   dsRender();
@@ -156,7 +169,10 @@ function dsRender() {
     + '<td>' + ds_pct(r.Clean_Approval_Percent)
       + (r.Responded ? '' : ' <span class="text-muted small">(none answered yet)</span>') + '</td>'
     + '<td><span class="badge bg-' + (r.Score === null ? 'secondary' : r.Score >= 70 ? 'success' : r.Score >= 40 ? 'warning text-dark' : 'danger')
-      + '">' + (r.Score === null ? '—' : r.Score) + '</span></td>'
+      + '" title="On-Time ' + (r.On_Time_Percent === null ? 'not judged yet' : r.On_Time_Percent + '%')
+      + ' · Clean Approval ' + (r.Clean_Approval_Percent === null ? 'not judged yet' : r.Clean_Approval_Percent + '%')
+      + ' · Volume ' + r._volumeScore + ' (out of the busiest designer in this range)">'
+      + (r.Score === null ? '—' : r.Score) + '</span></td>'
     + '</tr>').join('');
 }
 
