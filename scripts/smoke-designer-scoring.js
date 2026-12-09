@@ -163,9 +163,28 @@ const NL = String.fromCharCode(10);
       possible_design_time: '30 Minutes',
     }));
 
+    // Not people - a catch-all somebody typed, the walk-in dealer's own
+    // name carried onto this column, and the overseas team as a whole.
+    await insert(row({
+      order_id: 'D-6', india_designer: 'Other', timestamp: '2026-01-05 09:00:00',
+      possible_design_time: '30 Minutes', actual_1: '2026-01-05 09:10:00',
+    }));
+    await insert(row({
+      order_id: 'D-7', india_designer: 'Local Order', timestamp: '2026-01-05 09:00:00',
+      possible_design_time: '30 Minutes', actual_1: '2026-01-05 09:10:00',
+    }));
+    await insert(row({
+      order_id: 'D-8', overseas_designer: 'Cassie', timestamp: '2026-01-05 09:00:00',
+      possible_design_time: '30 Minutes', actual_1: '2026-01-05 09:10:00',
+    }));
+
     console.log(NL + 'What the API adds up');
     const json = await (await go('/api/designer-scoring', { headers: { cookie: jar } })).json();
     check('the call succeeds', json.success === true, json);
+    check('"Other" is not a designer', !json.data.find(d => d.Designer.toLowerCase() === 'other'), json.data);
+    check('nor is "Local Order"', !json.data.find(d => d.Designer.toLowerCase() === 'local order'), json.data);
+    check('nor is "Cassie", the overseas team as a whole',
+      !json.data.find(d => d.Designer.toLowerCase() === 'cassie'), json.data);
     const rakesh = json.data.find(d => d.Designer === 'Rakesh');
     const priya = json.data.find(d => d.Designer === 'Priya');
     check('Rakesh carries all three of his orders', rakesh && rakesh.Orders === 3, rakesh);

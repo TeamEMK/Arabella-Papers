@@ -32,6 +32,15 @@ const RESPONDED = [
   'Reorder', 'Reprint', 'Sample', 'Cancel Order',
 ];
 
+// Not a person. The designer field is free text with a datalist, not a
+// closed list, so it has picked up "Other" (a catch-all somebody typed
+// instead of a name), "Local Order" (the walk-in dealer's own name, carried
+// over onto this column on some rows) and "Cassie" (the overseas team as a
+// whole, not an individual - see punchedBy in routes/api/orders.js). None
+// of the three answer "who did the work", which is the only question this
+// screen asks.
+const NOT_A_DESIGNER = new Set(['other', 'local order', 'cassie']);
+
 // GET /api/designer-scoring?from=&to=
 router.get('/', requireLogin, async (req, res) => {
   try {
@@ -69,7 +78,7 @@ router.get('/', requireLogin, async (req, res) => {
 
     for (const r of rows) {
       const name = (r.india_designer || r.overseas_designer || '').trim();
-      if (!name) continue;
+      if (!name || NOT_A_DESIGNER.has(name.toLowerCase())) continue;
       const b = bucket(name);
       b.orders += 1;
       if (r.order_type === 'RUSH Order') b.rush += 1;
