@@ -134,6 +134,11 @@ router.get('/', requireLogin, async (req, res) => {
       // the whole point of asking there rather than at the approval.
       Order_Type: r.order_type || '',
       Delivery_Due: urgency.day(r.delivery_due_date),
+      // What the client has said about the design, if anything yet - the same
+      // column Till Approval writes. Needed here so the dashboard can point
+      // out a rush order still waiting on that answer, without a second
+      // round trip for a column already on this row.
+      Client_Status: r.design_approval_status_from_client || '',
     }));
 
     // The screen needs to know what it is holding, so it can tell the person
