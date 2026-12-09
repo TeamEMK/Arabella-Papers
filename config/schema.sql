@@ -429,6 +429,10 @@ CREATE TABLE IF NOT EXISTS orders (
   -- address. Often not known yet at punch time, so editable from any stage.
   dropship_address TEXT NULL,
 
+  -- Ticked on Till Approval once the process file has been printed for the
+  -- floor. Nothing downstream reads it - it is the office's own checklist.
+  process_file_printed TINYINT(1) DEFAULT 0,
+
   -- Design
   india_designer VARCHAR(200),
   overseas_designer VARCHAR(200),

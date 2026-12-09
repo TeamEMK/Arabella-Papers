@@ -281,7 +281,7 @@ router.get('/till-approval', requireLogin, async (req, res) => {
     const [rows] = await db.query(`
       SELECT order_id, timestamp, actual_1, actual_4,
              india_designer, overseas_designer, dealer_name, client_name,
-             dropship_address,
+             dropship_address, process_file_printed,
              design_approval_status_from_client, remarks, remake_of,
              status_4, production_board, order_type, dispatch_days,
              delivery_due_date
@@ -309,6 +309,7 @@ router.get('/till-approval', requireLogin, async (req, res) => {
       Dealer_name: r.dealer_name,
       Client_name: r.client_name,
       Dropship_Address: r.dropship_address || '',
+      Process_File_Printed: !!r.process_file_printed,
       Design_Approval_Status_From_Client: r.design_approval_status_from_client || '',
       // What is already written against this order. The box saves this column
       // on every approval, so it has to open holding what is there - see
@@ -646,6 +647,13 @@ router.put('/till-approval/:id',
     // when the box sends no answer, same as the RUSH fields above.
     if (req.body.dropshipAddress !== undefined) {
       updates.dropship_address = String(req.body.dropshipAddress).trim() || null;
+    }
+
+    // The office's own checklist box - always sent, checked or not, so
+    // unticking it on a later save actually clears it rather than leaving
+    // whatever was last saved untouched.
+    if (req.body.processFilePrinted !== undefined) {
+      updates.process_file_printed = req.body.processFilePrinted === '1' ? 1 : 0;
     }
 
     if (fileUrl) updates.approved_design = fileUrl;

@@ -203,6 +203,9 @@ const COLUMN_MIGRATIONS = [
   // address. Editable from any stage - Orders Dashboard, Till Approval,
   // Production or Dispatch - since it is often not known yet at punch time.
   { table: 'orders', column: 'dropship_address', type: 'TEXT NULL' },
+  // Ticked on Till Approval once the process file has been printed for the
+  // floor. The office's own checklist - nothing downstream reads it.
+  { table: 'orders', column: 'process_file_printed', type: 'TINYINT(1) DEFAULT 0' },
 ];
 
 async function addMissingColumns() {

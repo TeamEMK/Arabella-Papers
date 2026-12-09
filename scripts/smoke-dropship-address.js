@@ -213,6 +213,21 @@ const NL = String.fromCharCode(10);
     check('and it is written, though punch never gave one',
       await addressOf(taOrder.json.orderId) === '1 Infinite Loop, Cupertino');
 
+    console.log(NL + 'The "process file printed" checkbox');
+    const printedOf = async (orderId) => {
+      const [[row]] = await db.query(
+        'SELECT process_file_printed FROM orders WHERE order_id = ?', [orderId]);
+      return !!(row && row.process_file_printed);
+    };
+    check('starts unticked', !(await printedOf(taOrder.json.orderId)));
+    const ticked = await taSave(taOrder.json.orderId, { processFilePrinted: '1' });
+    check('ticking it is accepted', ticked.status === 200 && ticked.json.success, ticked);
+    check('and it is saved', await printedOf(taOrder.json.orderId) === true);
+    const unticked = await taSave(taOrder.json.orderId, { processFilePrinted: '0' });
+    check('unticking it is accepted', unticked.status === 200 && unticked.json.success, unticked);
+    check('and it actually clears, not just stays however it was',
+      await printedOf(taOrder.json.orderId) === false);
+
     // ── PRODUCTION ──
     console.log(NL + 'Editable from Production');
     await db.query(
@@ -274,6 +289,8 @@ const NL = String.fromCharCode(10);
       has('views/views/dashboard.ejs', 'ed_DropshipAddress'));
     check('the Till Approval box has it',
       has('views/views/tillApproval.ejs', 'ta_dropshipAddress'));
+    check('and the process-file-printed checkbox',
+      has('views/views/tillApproval.ejs', 'ta_processFilePrinted'));
     check('the Production box has it',
       has('views/views/productionBD.ejs', 'Dropship_Address'));
     check('the Dispatch box has it',

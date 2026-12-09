@@ -112,6 +112,7 @@ document.getElementById('tillApprovalRoot').innerHTML = `
       </div>
       <div class="mb-3"><label class="form-label text-dark fw-bold">Final Approval Upload</label><input class="form-control" type="file" id="ta_fileUpload" accept="<%= designFiles %>" data-direct="drive"></div>
       <div class="mb-3"><label class="form-label text-dark fw-bold">Dropship Address</label><textarea class="form-control" id="ta_dropshipAddress" rows="2" placeholder="Where this order actually ships to, if different from the dealer"></textarea></div>
+      <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="ta_processFilePrinted"><label class="form-check-label text-dark fw-bold" for="ta_processFilePrinted">Printed the process file for this order.</label></div>
       <div class="mb-3"><label class="form-label text-dark fw-bold">Remark</label><textarea class="form-control" id="ta_remark" rows="2" placeholder="Enter remark..."></textarea></div>
     </div>
     <div class="modal-footer">
@@ -478,6 +479,7 @@ function ta_openEdit(id) {
   // stops the next one being lost.
   document.getElementById('ta_remark').value = (o && o.Remarks) || '';
   document.getElementById('ta_dropshipAddress').value = (o && o.Dropship_Address) || '';
+  document.getElementById('ta_processFilePrinted').checked = !!(o && o.Process_File_Printed);
   document.getElementById('ta_fileUpload').value = '';
   // Same reasoning as the remark above: opened showing what the order already
   // carries, so changing the status does not quietly blank an answer somebody
@@ -657,6 +659,9 @@ async function taHandleApprovalSubmit() {
   formData.append('approvalStatus', approvalStatus);
   formData.append('remark', remark);
   formData.append('dropshipAddress', document.getElementById('ta_dropshipAddress').value);
+  // Sent either way, checked or not - an unticked box has to clear the
+  // column, not leave whatever was saved last time untouched.
+  formData.append('processFilePrinted', document.getElementById('ta_processFilePrinted').checked ? '1' : '0');
   if (approvalStatus === 'Final Approval For Production') {
     // Sent even when empty, so clearing the days is possible once they have
     // been set. The server reads a blank as "not settled", not as zero.
