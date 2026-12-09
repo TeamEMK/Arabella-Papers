@@ -1727,6 +1727,7 @@ router.get('/analytics', requireLogin, async (req, res) => {
              design_approval_status_from_client, actual_2,
              dispatch_days,
              card_assembly, reason_for_delay, remake_of,
+             order_type, delivery_due_date,
              status_4, actual_4, courier, ups_dhl_fedex_tracking_number,
         ${DEAD_ORDER} AS is_dead,
         ${LEFT_FOR_DISPATCH} AS has_left,
@@ -1781,6 +1782,11 @@ router.get('/analytics', requireLogin, async (req, res) => {
           // an order, and counting it as one is what put this page's Total
           // Orders above what the business had actually taken in.
           IsRepeat: !!r.remake_of,
+          // Asked for at the punch, "RUSH Order" or "Normal Order" - the same
+          // word the production board and the approval box both read. Due
+          // date goes with it: a RUSH with no date is just a label.
+          IsRush: r.order_type === 'RUSH Order',
+          DueDate: r.delivery_due_date || null,
           Date: r.timestamp ? new Date(r.timestamp).toLocaleString('en-GB', IST) : '',
           RawDate: r.timestamp,
           Dealer: r.dealer_name || '',

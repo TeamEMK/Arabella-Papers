@@ -11,6 +11,7 @@ document.getElementById('analyticsRoot').innerHTML = `
       <button class="btn btn-info smooth-ui text-dark" onclick="anOpenList('Reorder')"><i class="fas fa-rotate-left me-1"></i> Re-Order <span class="badge bg-light text-dark ms-1" id="an_cnt_Reorder">0</span></button>
       <button class="btn btn-secondary smooth-ui" onclick="anOpenList('Sample')"><i class="fas fa-swatchbook me-1"></i> Printed Sample <span class="badge bg-light text-dark ms-1" id="an_cnt_Sample">0</span></button>
       <button class="btn btn-warning smooth-ui text-dark" title="Past the days given for dispatch, or more than 10 days on the board where no days were set" onclick="anOpenList('Delay')"><i class="fas fa-clock me-1"></i> Delay Order <span class="badge bg-dark text-white ms-1" id="an_cnt_Delay">0</span></button>
+      <button class="btn btn-danger smooth-ui" title="Marked RUSH at the punch, or made one later" onclick="anOpenList('Rush')"><i class="fas fa-bolt me-1"></i> Rush Order <span class="badge bg-light text-dark ms-1" id="an_cnt_Rush">0</span></button>
       <button class="btn btn-outline-dark smooth-ui" onclick="refreshBoard(this, fetchAnalytics, 'orders')"><i class="fas fa-sync-alt me-1"></i> Refresh</button>
     </div>
   </div>
@@ -189,6 +190,7 @@ var AN_LISTS = {
   Reorder: { title: 'Re-Order Orders', last: 'Client Status' },
   Sample:  { title: 'Printed Sample Orders', last: 'Client Status' },
   Delay:   { title: 'Delayed Orders', last: 'Days In Production' },
+  Rush:    { title: 'Rush Orders', last: 'Status / Due Date' },
 };
 
 // How long a card is allowed to sit on the floor before it is late.
@@ -236,6 +238,11 @@ function an_isDelayed(order) {
 // OnBoard already excludes anything dispatched, so that is not tested twice.
 function an_inList(order, key) {
   if (key === 'Delay') return an_isDelayed(order);
+  // Rush is a fact about the order itself, set at the punch (or added later) -
+  // not a workflow stage. Every rush order counts here, however far along it
+  // is, which is the whole point: "how many have we taken as RUSH" does not
+  // stop being true once a job reaches production or goes out the door.
+  if (key === 'Rush') return !!order.IsRush;
   if (!order.OnBoard) return false;
   return (order.ClientStatus || '').trim().toLowerCase() === key.toLowerCase();
 }
@@ -256,6 +263,8 @@ function anOpenList(key) {
   document.getElementById('an_listNote').textContent = key === 'Delay'
     ? 'Past the days it was given for dispatch, or — where no days were set — more than '
       + AN_DELAY_DAYS + ' days on the production board. Longest wait first. Click a row for the reason.'
+    : key === 'Rush'
+    ? 'Every order marked RUSH at the punch, whatever stage it has reached since. Not filtered by the dates above. Click a row for details.'
     : 'Still to make — what has already gone out is not counted. Not filtered by the dates above. Click a row for details.';
   document.getElementById('an_listSearch').value = '';
   anDrawList();
@@ -274,6 +283,9 @@ function anDrawList() {
 
   // Longest-waiting first: the top of this list is the day's work.
   if (key === 'Delay') rows.sort(function (a, b) { return an_daysInProduction(b) - an_daysInProduction(a); });
+  // Most recently punched first - the rush that just came in is the one the
+  // office is still watching.
+  if (key === 'Rush') rows.sort(function (a, b) { return new Date(b.RawDate || 0) - new Date(a.RawDate || 0); });
 
   document.getElementById('an_listCount').textContent =
     rows.length + (rows.length === 1 ? ' order' : ' orders');
@@ -293,6 +305,10 @@ function anDrawList() {
       const reason = (o.ReasonForDelay || '').trim();
       last = '<span class="fw-bold text-danger">' + days + ' days</span>'
         + (reason ? '<div class="small text-muted">' + anEsc(reason) + '</div>' : '');
+    } else if (key === 'Rush') {
+      const due = o.DueDate ? new Date(o.DueDate).toLocaleDateString('en-GB') : null;
+      last = (anEsc(o.ClientStatus) || '<span class="text-muted">Awaiting approval</span>')
+        + (due ? '<div class="small text-muted">Due: ' + due + '</div>' : '');
     } else {
       last = anEsc(o.ClientStatus || '');
     }
@@ -332,6 +348,7 @@ function anToggleRow(tr, i) {
     : 'not recorded';
 
   const facts = [
+    ['Rush due by', o.DueDate ? new Date(o.DueDate).toLocaleDateString('en-GB') : ''],
     ['Reached production', started],
     ['Design status', o.DesignStatus],
     ['Client status', o.ClientStatus],
