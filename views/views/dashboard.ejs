@@ -802,14 +802,22 @@ var DB_RESPONDED_STATUSES = [
   'Reorder', 'Reprint', 'Sample', 'Cancel Order',
 ];
 
+// A real dealer the shop still punches against, so the table above still
+// shows it. But counting it as a new order is what Sanjay Sir asked this
+// screen to stop doing - it is not a client's job, so it belongs in neither
+// of these two numbers.
+function db_isLocalOrder(order) {
+  return (order && order.Dealer_name || '').trim().toLowerCase() === 'local order';
+}
+
 function db_isToday(order) {
-  if (!order || !order.Raw_Timestamp) return false;
+  if (!order || db_isLocalOrder(order) || !order.Raw_Timestamp) return false;
   const d = new Date(order.Raw_Timestamp);
   return !isNaN(d) && d.toDateString() === new Date().toDateString();
 }
 
 function db_isRushPending(order) {
-  if (!order || !ArabellaUrgency.isRush(order.Order_Type)) return false;
+  if (!order || db_isLocalOrder(order) || !ArabellaUrgency.isRush(order.Order_Type)) return false;
   const status = (order.Client_Status || '').trim();
   return !DB_RESPONDED_STATUSES.includes(status);
 }
