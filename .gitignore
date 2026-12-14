@@ -15,3 +15,6 @@ credentials.json
 # Python leaves these beside the import scripts.
 __pycache__/
 *.pyc
+
+.vercel
+.env*
