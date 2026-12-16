@@ -16,7 +16,8 @@ Read the rules below before using this file. Then use the Project Map to find re
 |------|-------|-------|
 | App entry | `server.js`, `api/index.js` | Express app bootstrap; `api/index.js` is the Vercel serverless entry wrapping `server.js` |
 | Routes (pages) | `routes/index.js`, `routes/views.js`, `routes/auth.js`, `routes/catalogue.js`, `routes/clientPortal.js`, `routes/linears.js`, `routes/quote.js`, `routes/track.js` | Server-rendered EJS page routes |
-| Routes (JSON API) | `routes/api/*.js` (orders, pms, fms, fmsTasks, dashboards, pricing, inventory, stock, scot, prospects, bfProspects, ccProspects, recruitment, hr, leaves, joining, designerScoring, clientActivity, userActivity, corrections, envelopeLinears, access, account, users, logs, export, files, uploads, bulk, cron) | One file per domain; mounted together as the API surface |
+| Routes (JSON API) | `routes/api/*.js` (orders, pms, fms, fmsTasks, dashboards, pricing, inventory, stock, scot, prospects, bfProspects, ccProspects, recruitment, hr, leaves, joining, designerScoring, clientActivity, userActivity, corrections, envelopeLinears, access, account, users, logs, export, files, uploads, bulk, cron, sampleKits) | One file per domain; mounted together as the API surface |
+| Sample Kit | `routes/api/sampleKits.js`, `utils/sampleKitLog.js`, `views/views/sampleKit.ejs` | SuperAdmin-only tab tracking kits sent to dealers, with a full edit history per entry |
 | FMS (File Management System) | `utils/fms/*.js`, `routes/api/fms.js`, `routes/api/fmsTasks.js` | Core order/file tracking domain — columns, detection, introspection, repo logic |
 | PMS (Production Mgmt System) | `utils/pms/*.js`, `routes/api/pms.js` | Production clock/engine logic |
 | Tasks module | `modules/tasks/*.js` (`core.js`, `arabella.js`, `index.js`, `routes/`, `schema.sql`) | Self-contained tasks subsystem with its own schema and routes |
@@ -43,11 +44,23 @@ Read the rules below before using this file. Then use the Project Map to find re
 
 ## Change Log
 
-### YYYY-MM-DD — type: short title
-- What: 
-- Why: 
-- Files: 
-- DB/API impact: 
-- Risks: 
-- How to test: 
-- Status: 
+### 2026-12-16 — feature: Sample Kit tab (SuperAdmin only)
+- What: new tab "Sample Kit" tracking kits sent to dealers — dealer name, company name, date sent, an
+  automatic entry date, and a remark. Entries can be edited; every edit is written to a full history
+  (who changed what, from what, to what).
+- Why: office wants a record of sample kits sent out, visible only to SuperAdmin, with accountability
+  on edits.
+- Files: `config/schema.sql` (`sample_kits`, `sample_kit_logs` tables), `utils/sampleKitLog.js` (history
+  writer, modeled on `utils/auditlog.js`), `routes/api/sampleKits.js` (list/add/edit/history, all
+  `requireRole('SuperAdmin')`), `views/views/sampleKit.ejs` (table + add/edit modal + history modal),
+  `utils/nav.js` (new `sampleKit` section, SuperAdmin rule, not `locked` so it can still be granted to
+  a named person from Access Control), `server.js` (mounts `/api/sample-kits`).
+- DB/API impact: two new tables (`sample_kits`, `sample_kit_logs`), created automatically on next boot
+  via `config/schema.sql`'s `CREATE TABLE IF NOT EXISTS` — no manual migration needed. New endpoints
+  under `/api/sample-kits`.
+- Risks: low — new tables and routes, nothing existing touched. `entry_date` is set server-side
+  (`CURDATE()`) and never accepted from the client, so it cannot be backdated by mistake.
+- How to test: log in as SuperAdmin, open the new "Sample Kit" tab under Admin, add a kit, edit it, and
+  open its history to confirm the edit is logged with who/from/to. Log in as a non-SuperAdmin and
+  confirm the tab is absent and `/api/sample-kits` returns 403.
+- Status: done (not yet pushed)

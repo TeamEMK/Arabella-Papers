@@ -270,6 +270,15 @@ const SECTIONS = [
     id: 'envelopeLinears', group: 'Company', name: 'Envelope Linears',
     icon: 'fa-envelope-open-text', rule: () => true,
   },
+  // Dealers and stationers sent a physical sample kit, kept apart from
+  // Prospects because this is a record of a kit already sent rather than
+  // somebody still to be called. SuperAdmin alone, like Pricing and
+  // Recruitment above — deliberately not `locked`, so it can still be
+  // handed to a named person from the Access Control page.
+  {
+    id: 'sampleKit', group: 'Admin', name: 'Sample Kit', icon: 'fa-box-open',
+    rule: (role) => role === 'SuperAdmin',
+  },
   {
     id: 'users', group: 'Admin', name: 'Users', icon: 'fa-users',
     rule: (role) => role === 'SuperAdmin', locked: true,

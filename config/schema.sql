@@ -1579,3 +1579,38 @@ CREATE TABLE IF NOT EXISTS client_activity (
   INDEX idx_client_activity_email (email, created_at),
   INDEX idx_client_activity_user (client_user_id, created_at)
 );
+
+-- =============================================
+-- SAMPLE KIT — kits sent to dealers, SuperAdmin only
+-- =============================================
+CREATE TABLE IF NOT EXISTS sample_kits (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  dealer_name VARCHAR(255) NOT NULL,
+  company_name VARCHAR(255) NOT NULL,
+  -- The day the kit was actually sent, set by whoever fills the form.
+  sent_date DATE NOT NULL,
+  -- The day this row was entered, stamped by the server — never edited.
+  entry_date DATE NOT NULL,
+  remark TEXT,
+  created_by INT DEFAULT NULL,
+  is_deleted TINYINT DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_sample_kits_deleted (is_deleted)
+);
+
+-- Every edit to a sample_kits row, same shape as order_logs: who changed what,
+-- from what, to what. A correction must save whether or not its history row
+-- did, so writes here are never allowed to fail the edit they describe.
+CREATE TABLE IF NOT EXISTS sample_kit_logs (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  kit_id INT NOT NULL,
+  action VARCHAR(40) NOT NULL,
+  field VARCHAR(80),
+  old_value VARCHAR(500),
+  new_value VARCHAR(500),
+  changed_by VARCHAR(150),
+  changed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_sample_kit_logs_kit (kit_id),
+  INDEX idx_sample_kit_logs_when (changed_at)
+);

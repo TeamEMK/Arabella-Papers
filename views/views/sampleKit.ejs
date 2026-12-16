@@ -1,0 +1,251 @@
+<div class="container-fluid py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="mb-0 text-dark fw-bold">Sample Kit</h3>
+    <div class="d-flex gap-2">
+      <button class="btn btn-outline-dark fw-bold" onclick="skLoad()">
+        <i class="fas fa-sync-alt me-1"></i> Refresh
+      </button>
+      <button class="btn btn-primary fw-bold" onclick="skOpenAdd()">
+        <i class="fas fa-plus me-1"></i> Add Kit
+      </button>
+    </div>
+  </div>
+
+  <div class="card bg-light-glass shadow-lg">
+    <div class="card-body">
+      <div id="sk_error" class="alert alert-danger py-2 small d-none"></div>
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <thead>
+            <tr>
+              <th>Dealer Name</th>
+              <th>Company Name</th>
+              <th>Date Sent</th>
+              <th>Entry Date</th>
+              <th>Remark</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="sk_rows">
+            <tr><td colspan="6" class="text-center text-muted py-4">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD / EDIT MODAL -->
+<div class="modal fade" id="skFormModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title" id="skFormTitle"><i class="fas fa-box-open me-2"></i>Add Kit</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="skFormError" class="alert alert-danger py-2 small d-none"></div>
+        <input type="hidden" id="sk_id">
+        <div class="mb-3">
+          <label class="form-label fw-bold">Dealer Name</label>
+          <input type="text" class="form-control" id="sk_dealer_name">
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-bold">Company Name</label>
+          <input type="text" class="form-control" id="sk_company_name">
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-bold">Date Sent</label>
+          <input type="date" class="form-control" id="sk_sent_date">
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-bold">Remark</label>
+          <textarea class="form-control" id="sk_remark" rows="3"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary fw-bold" id="skFormSave" onclick="skSave(this)">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HISTORY MODAL -->
+<div class="modal fade" id="skHistoryModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-secondary text-white">
+        <h5 class="modal-title"><i class="fas fa-clock-rotate-left me-2"></i>Edit History</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="sk_history_body">
+          <p class="text-muted text-center py-4 mb-0">Loading...</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  let skKits = [];
+  let skFormModal = null;
+  let skHistoryModal = null;
+
+  function esc(v) {
+    return String(v === null || v === undefined ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function day(v) {
+    if (!v) return '';
+    return String(v).slice(0, 10);
+  }
+
+  function showError(msg) {
+    const box = document.getElementById('sk_error');
+    if (!msg) { box.classList.add('d-none'); return; }
+    box.textContent = msg;
+    box.classList.remove('d-none');
+  }
+
+  window.skLoad = async function () {
+    showError('');
+    try {
+      const res = await fetch('/api/sample-kits');
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Could not load the list.');
+      skKits = data.data;
+      skRender();
+    } catch (err) {
+      showError(err.message);
+      document.getElementById('sk_rows').innerHTML =
+        '<tr><td colspan="6" class="text-center text-muted py-4">Could not load.</td></tr>';
+    }
+  };
+
+  function skRender() {
+    const body = document.getElementById('sk_rows');
+    if (!skKits.length) {
+      body.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">No kits yet.</td></tr>';
+      return;
+    }
+    body.innerHTML = skKits.map(function (k) {
+      return '<tr>'
+        + '<td>' + esc(k.dealer_name) + '</td>'
+        + '<td>' + esc(k.company_name) + '</td>'
+        + '<td>' + esc(day(k.sent_date)) + '</td>'
+        + '<td>' + esc(day(k.entry_date)) + '</td>'
+        + '<td>' + esc(k.remark) + '</td>'
+        + '<td class="text-end">'
+        + '<button class="btn btn-sm btn-outline-primary me-1" onclick="skOpenEdit(' + k.id + ')">'
+        + '<i class="fas fa-pen"></i></button>'
+        + '<button class="btn btn-sm btn-outline-secondary" onclick="skOpenHistory(' + k.id + ')">'
+        + '<i class="fas fa-clock-rotate-left"></i></button>'
+        + '</td>'
+        + '</tr>';
+    }).join('');
+  }
+
+  window.skOpenAdd = function () {
+    document.getElementById('skFormTitle').innerHTML = '<i class="fas fa-box-open me-2"></i>Add Kit';
+    document.getElementById('sk_id').value = '';
+    document.getElementById('sk_dealer_name').value = '';
+    document.getElementById('sk_company_name').value = '';
+    document.getElementById('sk_sent_date').value = '';
+    document.getElementById('sk_remark').value = '';
+    document.getElementById('skFormError').classList.add('d-none');
+    if (!skFormModal) skFormModal = new bootstrap.Modal(document.getElementById('skFormModal'));
+    skFormModal.show();
+  };
+
+  window.skOpenEdit = function (id) {
+    const k = skKits.find(function (x) { return x.id === id; });
+    if (!k) return;
+    document.getElementById('skFormTitle').innerHTML = '<i class="fas fa-pen me-2"></i>Edit Kit';
+    document.getElementById('sk_id').value = k.id;
+    document.getElementById('sk_dealer_name').value = k.dealer_name || '';
+    document.getElementById('sk_company_name').value = k.company_name || '';
+    document.getElementById('sk_sent_date').value = day(k.sent_date);
+    document.getElementById('sk_remark').value = k.remark || '';
+    document.getElementById('skFormError').classList.add('d-none');
+    if (!skFormModal) skFormModal = new bootstrap.Modal(document.getElementById('skFormModal'));
+    skFormModal.show();
+  };
+
+  window.skSave = async function (btn) {
+    const id = document.getElementById('sk_id').value;
+    const body = {
+      dealer_name: document.getElementById('sk_dealer_name').value.trim(),
+      company_name: document.getElementById('sk_company_name').value.trim(),
+      sent_date: document.getElementById('sk_sent_date').value,
+      remark: document.getElementById('sk_remark').value.trim(),
+    };
+
+    const errBox = document.getElementById('skFormError');
+    errBox.classList.add('d-none');
+    btn.disabled = true;
+    try {
+      const res = await fetch(id ? '/api/sample-kits/' + id : '/api/sample-kits', {
+        method: id ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Could not save.');
+
+      skFormModal.hide();
+      showToast('success', id ? 'Kit updated.' : 'Kit added.');
+      await skLoad();
+    } catch (err) {
+      errBox.textContent = err.message;
+      errBox.classList.remove('d-none');
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  window.skOpenHistory = async function (id) {
+    if (!skHistoryModal) skHistoryModal = new bootstrap.Modal(document.getElementById('skHistoryModal'));
+    const box = document.getElementById('sk_history_body');
+    box.innerHTML = '<p class="text-muted text-center py-4 mb-0">Loading...</p>';
+    skHistoryModal.show();
+
+    try {
+      const res = await fetch('/api/sample-kits/' + id + '/history');
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Could not load history.');
+
+      if (!data.data.length) {
+        box.innerHTML = '<p class="text-muted text-center py-4 mb-0">No changes recorded yet.</p>';
+        return;
+      }
+
+      box.innerHTML = '<div class="table-responsive"><table class="table table-sm">'
+        + '<thead><tr><th>When</th><th>By</th><th>Action</th><th>Field</th><th>From</th><th>To</th></tr></thead>'
+        + '<tbody>'
+        + data.data.map(function (h) {
+          return '<tr>'
+            + '<td>' + esc(new Date(h.changed_at).toLocaleString()) + '</td>'
+            + '<td>' + esc(h.changed_by) + '</td>'
+            + '<td>' + esc(h.action) + '</td>'
+            + '<td>' + esc(h.field) + '</td>'
+            + '<td>' + esc(h.old_value) + '</td>'
+            + '<td>' + esc(h.new_value) + '</td>'
+            + '</tr>';
+        }).join('')
+        + '</tbody></table></div>';
+    } catch (err) {
+      box.innerHTML = '<p class="text-danger text-center py-4 mb-0">' + esc(err.message) + '</p>';
+    }
+  };
+
+  skLoad();
+})();
+</script>
