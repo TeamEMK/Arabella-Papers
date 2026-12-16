@@ -16,7 +16,7 @@
       <div id="sk_error" class="alert alert-danger py-2 small d-none"></div>
       <div class="table-responsive">
         <table class="table align-middle">
-          <thead>
+          <thead class="table-dark">
             <tr>
               <th>Dealer Name</th>
               <th>Company Name</th>
@@ -228,7 +228,7 @@
       }
 
       box.innerHTML = '<div class="table-responsive"><table class="table table-sm">'
-        + '<thead><tr><th>When</th><th>By</th><th>Action</th><th>Field</th><th>From</th><th>To</th></tr></thead>'
+        + '<thead class="table-dark"><tr><th>When</th><th>By</th><th>Action</th><th>Field</th><th>From</th><th>To</th></tr></thead>'
         + '<tbody>'
         + data.data.map(function (h) {
           return '<tr>'
