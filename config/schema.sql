@@ -1630,6 +1630,8 @@ CREATE TABLE IF NOT EXISTS meetings (
   state VARCHAR(40) NOT NULL DEFAULT 'New York',
   -- The day the meeting actually happened, set by whoever fills the form.
   meeting_date DATE NOT NULL,
+  -- How long the meeting ran, in minutes.
+  duration_minutes INT NOT NULL DEFAULT 0,
   -- The day this row was entered, stamped by the server — never edited.
   entry_date DATE NOT NULL,
   remark TEXT,

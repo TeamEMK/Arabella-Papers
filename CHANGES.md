@@ -45,6 +45,26 @@ Read the rules below before using this file. Then use the Project Map to find re
 
 ## Change Log
 
+### 2026-12-16 — feature: Duration (minutes) field on Meeting tab
+- What: added a "Duration (Minutes)" field to the Meeting tab — a required number, not a Yes/No flag,
+  per the user's choice. The list shows a "25+" badge next to any meeting that ran 25 minutes or more,
+  computed in the view rather than stored, so it always matches the number on the row.
+- Why: user asked to also record whether a meeting ran 25+ minutes; asked whether that should be a
+  checkbox or an exact duration, and chose exact duration in minutes.
+- Files: `config/schema.sql` (`meetings.duration_minutes` added to the `CREATE TABLE` for fresh
+  installs), `config/initDb.js` (`COLUMN_MIGRATIONS` entry so the column reaches the database that was
+  already deployed from today's earlier push), `utils/meetingLog.js` (field added to the history map),
+  `routes/api/meetings.js` (validates it as a non-negative integer, required on create), `views/views/meeting.ejs` (input field, table column, 25+ badge).
+- DB/API impact: one new column, `meetings.duration_minutes INT NOT NULL DEFAULT 0`, added via the
+  existing column-migration mechanism — applies itself on next boot, no manual ALTER needed. Existing
+  row(s) default to 0.
+- Risks: low — additive column with a default, nothing existing reads or writes this column yet.
+- How to test: open Meeting, add or edit an entry with a duration of 25 or more and confirm the "25+"
+  badge appears; edit the duration again and check its history shows the old and new minute values.
+- Status: done (not yet pushed) — verified locally: restarted the local server, confirmed the log line
+  `Migrated: meetings.duration_minutes`, and the existing test row's duration updated and logged
+  correctly.
+
 ### 2026-12-16 — fix: table headers unreadable on Sample Kit and Meeting tabs
 - What: added the `table-dark` class to the `<thead>` of both tabs' main table and their history-modal
   table. Every other page in the app (`hr.ejs`, `inventory.ejs`, `logs.ejs`, etc.) uses it; it was missed

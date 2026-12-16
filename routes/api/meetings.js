@@ -41,6 +41,12 @@ function cleanBody(body, { partial } = {}) {
     row.meeting_date = d;
   }
 
+  if (body.duration_minutes !== undefined || !partial) {
+    const n = Number(body.duration_minutes);
+    if (!Number.isInteger(n) || n < 0) return { error: 'Enter how many minutes the meeting ran.' };
+    row.duration_minutes = n;
+  }
+
   if (body.remark !== undefined) row.remark = String(body.remark || '').trim();
   else if (!partial) row.remark = '';
 
@@ -86,9 +92,9 @@ router.post('/', async (req, res) => {
     if (error) return res.status(400).json({ success: false, error });
 
     const [r] = await db.query(
-      `INSERT INTO meetings (dealer_name, company_name, state, meeting_date, entry_date, remark, created_by)
-       VALUES (?, ?, ?, ?, CURDATE(), ?, ?)`,
-      [row.dealer_name, row.company_name, row.state, row.meeting_date, row.remark, req.session.user.id],
+      `INSERT INTO meetings (dealer_name, company_name, state, meeting_date, duration_minutes, entry_date, remark, created_by)
+       VALUES (?, ?, ?, ?, ?, CURDATE(), ?, ?)`,
+      [row.dealer_name, row.company_name, row.state, row.meeting_date, row.duration_minutes, row.remark, req.session.user.id],
     );
     await logMeetingEvent(r.insertId, 'Created', '', req.session.user);
     res.json({ success: true, id: r.insertId });

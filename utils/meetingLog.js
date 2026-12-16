@@ -7,6 +7,7 @@ const FIELDS = {
   company_name: 'Company Name',
   state: 'State',
   meeting_date: 'Meeting Date',
+  duration_minutes: 'Duration (Minutes)',
   remark: 'Remark',
 };
 

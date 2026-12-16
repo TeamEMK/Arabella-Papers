@@ -206,6 +206,9 @@ const COLUMN_MIGRATIONS = [
   // Ticked on Till Approval once the process file has been printed for the
   // floor. The office's own checklist - nothing downstream reads it.
   { table: 'orders', column: 'process_file_printed', type: 'TINYINT(1) DEFAULT 0' },
+  // How long the meeting actually ran, in minutes - added the same day as the
+  // Meeting tab itself, after the first deploy had already gone out.
+  { table: 'meetings', column: 'duration_minutes', type: 'INT NOT NULL DEFAULT 0' },
 ];
 
 async function addMissingColumns() {

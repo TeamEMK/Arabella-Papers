@@ -22,13 +22,14 @@
               <th>Company Name</th>
               <th>State</th>
               <th>Meeting Date</th>
+              <th>Duration</th>
               <th>Entry Date</th>
               <th>Remark</th>
               <th class="text-end">Actions</th>
             </tr>
           </thead>
           <tbody id="mt_rows">
-            <tr><td colspan="7" class="text-center text-muted py-4">Loading...</td></tr>
+            <tr><td colspan="8" class="text-center text-muted py-4">Loading...</td></tr>
           </tbody>
         </table>
       </div>
@@ -62,6 +63,10 @@
         <div class="mb-3">
           <label class="form-label fw-bold">Meeting Date</label>
           <input type="date" class="form-control" id="mt_meeting_date">
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-bold">Duration (Minutes)</label>
+          <input type="number" min="0" step="1" class="form-control" id="mt_duration_minutes">
         </div>
         <div class="mb-3">
           <label class="form-label fw-bold">Remark</label>
@@ -158,6 +163,9 @@
         + '<td>' + esc(m.company_name) + '</td>'
         + '<td>' + esc(m.state) + '</td>'
         + '<td>' + esc(day(m.meeting_date)) + '</td>'
+        + '<td>' + esc(m.duration_minutes) + ' min'
+        + (Number(m.duration_minutes) >= 25 ? ' <span class="badge bg-success">25+</span>' : '')
+        + '</td>'
         + '<td>' + esc(day(m.entry_date)) + '</td>'
         + '<td>' + esc(m.remark) + '</td>'
         + '<td class="text-end">'
@@ -177,6 +185,7 @@
     document.getElementById('mt_company_name').value = '';
     fillStateSelect(mtDefaultState);
     document.getElementById('mt_meeting_date').value = '';
+    document.getElementById('mt_duration_minutes').value = '';
     document.getElementById('mt_remark').value = '';
     document.getElementById('mtFormError').classList.add('d-none');
     if (!mtFormModal) mtFormModal = new bootstrap.Modal(document.getElementById('mtFormModal'));
@@ -192,6 +201,7 @@
     document.getElementById('mt_company_name').value = m.company_name || '';
     fillStateSelect(m.state || mtDefaultState);
     document.getElementById('mt_meeting_date').value = day(m.meeting_date);
+    document.getElementById('mt_duration_minutes').value = m.duration_minutes;
     document.getElementById('mt_remark').value = m.remark || '';
     document.getElementById('mtFormError').classList.add('d-none');
     if (!mtFormModal) mtFormModal = new bootstrap.Modal(document.getElementById('mtFormModal'));
@@ -205,6 +215,7 @@
       company_name: document.getElementById('mt_company_name').value.trim(),
       state: document.getElementById('mt_state').value,
       meeting_date: document.getElementById('mt_meeting_date').value,
+      duration_minutes: Number(document.getElementById('mt_duration_minutes').value || 0),
       remark: document.getElementById('mt_remark').value.trim(),
     };
 
