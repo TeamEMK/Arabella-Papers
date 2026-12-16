@@ -45,6 +45,20 @@ Read the rules below before using this file. Then use the Project Map to find re
 
 ## Change Log
 
+### 2026-12-16 — fix: table headers unreadable on Sample Kit and Meeting tabs
+- What: added the `table-dark` class to the `<thead>` of both tabs' main table and their history-modal
+  table. Every other page in the app (`hr.ejs`, `inventory.ejs`, `logs.ejs`, etc.) uses it; it was missed
+  when these two were written, so the header picked up a dark background from the global CSS with no
+  matching light text — labels rendered black-on-black.
+- Why: user reported the column labels on Sample Kit were unreadable (screenshot showed black text on a
+  dark header).
+- Files: `views/views/sampleKit.ejs`, `views/views/meeting.ejs`.
+- DB/API impact: none.
+- Risks: none — markup-only change.
+- How to test: open Sample Kit or Meeting as SuperAdmin; the table header should show white text on a
+  dark bar, matching every other tab in the app. Same for the history modal's table.
+- Status: done (not yet pushed)
+
 ### 2026-12-16 — feature: Meeting tab (SuperAdmin only)
 - What: new tab "Meeting" tracking dealer meetings — same fields as the Sample Kit tab (dealer name,
   company name, a date, an automatic entry date, a remark) plus a State dropdown of all 50 US states,
