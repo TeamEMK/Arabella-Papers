@@ -46,6 +46,7 @@ const bfProspectsApi = require('./routes/api/bfProspects');
 const envelopeLinearsApi = require('./routes/api/envelopeLinears');
 const pmsApi = require('./routes/api/pms');
 const sampleKitsApi = require('./routes/api/sampleKits');
+const meetingsApi = require('./routes/api/meetings');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -420,6 +421,7 @@ app.use('/api/pms', pmsApi);
 app.use('/api/access', accessApi);
 app.use('/api/recruitment', recruitmentApi);
 app.use('/api/sample-kits', sampleKitsApi);
+app.use('/api/meetings', meetingsApi);
 // The onboarding form's own two routes, and the only ones in the app outside
 // the login. A new hire has no account here - the token in the emailed link is
 // what says whose form this is, and it is checked on both of them. Everything

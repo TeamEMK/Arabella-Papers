@@ -1614,3 +1614,42 @@ CREATE TABLE IF NOT EXISTS sample_kit_logs (
   INDEX idx_sample_kit_logs_kit (kit_id),
   INDEX idx_sample_kit_logs_when (changed_at)
 );
+
+-- =============================================
+-- MEETINGS — dealer meetings, SuperAdmin only
+--
+-- Same shape as Sample Kit (dealer, company, a date, an automatic entry
+-- date, a remark), plus which US state the meeting was in. The state field
+-- is a dropdown of all 50 states; New York is the default because that is
+-- where most of these meetings happen.
+-- =============================================
+CREATE TABLE IF NOT EXISTS meetings (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  dealer_name VARCHAR(255) NOT NULL,
+  company_name VARCHAR(255) NOT NULL,
+  state VARCHAR(40) NOT NULL DEFAULT 'New York',
+  -- The day the meeting actually happened, set by whoever fills the form.
+  meeting_date DATE NOT NULL,
+  -- The day this row was entered, stamped by the server — never edited.
+  entry_date DATE NOT NULL,
+  remark TEXT,
+  created_by INT DEFAULT NULL,
+  is_deleted TINYINT DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_meetings_deleted (is_deleted)
+);
+
+-- Every edit to a meetings row, same shape as sample_kit_logs.
+CREATE TABLE IF NOT EXISTS meeting_logs (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  meeting_id INT NOT NULL,
+  action VARCHAR(40) NOT NULL,
+  field VARCHAR(80),
+  old_value VARCHAR(500),
+  new_value VARCHAR(500),
+  changed_by VARCHAR(150),
+  changed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_meeting_logs_meeting (meeting_id),
+  INDEX idx_meeting_logs_when (changed_at)
+);

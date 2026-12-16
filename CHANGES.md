@@ -16,8 +16,9 @@ Read the rules below before using this file. Then use the Project Map to find re
 |------|-------|-------|
 | App entry | `server.js`, `api/index.js` | Express app bootstrap; `api/index.js` is the Vercel serverless entry wrapping `server.js` |
 | Routes (pages) | `routes/index.js`, `routes/views.js`, `routes/auth.js`, `routes/catalogue.js`, `routes/clientPortal.js`, `routes/linears.js`, `routes/quote.js`, `routes/track.js` | Server-rendered EJS page routes |
-| Routes (JSON API) | `routes/api/*.js` (orders, pms, fms, fmsTasks, dashboards, pricing, inventory, stock, scot, prospects, bfProspects, ccProspects, recruitment, hr, leaves, joining, designerScoring, clientActivity, userActivity, corrections, envelopeLinears, access, account, users, logs, export, files, uploads, bulk, cron, sampleKits) | One file per domain; mounted together as the API surface |
+| Routes (JSON API) | `routes/api/*.js` (orders, pms, fms, fmsTasks, dashboards, pricing, inventory, stock, scot, prospects, bfProspects, ccProspects, recruitment, hr, leaves, joining, designerScoring, clientActivity, userActivity, corrections, envelopeLinears, access, account, users, logs, export, files, uploads, bulk, cron, sampleKits, meetings) | One file per domain; mounted together as the API surface |
 | Sample Kit | `routes/api/sampleKits.js`, `utils/sampleKitLog.js`, `views/views/sampleKit.ejs` | SuperAdmin-only tab tracking kits sent to dealers, with a full edit history per entry |
+| Meeting | `routes/api/meetings.js`, `utils/meetingLog.js`, `utils/usStates.js`, `views/views/meeting.ejs` | SuperAdmin-only tab tracking dealer meetings, same shape as Sample Kit plus a US-state dropdown (default New York) and a full edit history per entry |
 | FMS (File Management System) | `utils/fms/*.js`, `routes/api/fms.js`, `routes/api/fmsTasks.js` | Core order/file tracking domain — columns, detection, introspection, repo logic |
 | PMS (Production Mgmt System) | `utils/pms/*.js`, `routes/api/pms.js` | Production clock/engine logic |
 | Tasks module | `modules/tasks/*.js` (`core.js`, `arabella.js`, `index.js`, `routes/`, `schema.sql`) | Self-contained tasks subsystem with its own schema and routes |
@@ -43,6 +44,29 @@ Read the rules below before using this file. Then use the Project Map to find re
 | | | | |
 
 ## Change Log
+
+### 2026-12-16 — feature: Meeting tab (SuperAdmin only)
+- What: new tab "Meeting" tracking dealer meetings — same fields as the Sample Kit tab (dealer name,
+  company name, a date, an automatic entry date, a remark) plus a State dropdown of all 50 US states,
+  defaulting to New York. Entries can be edited; every edit is written to a full history.
+- Why: office asked for a Meeting tab with the same fields as Sample Kit, plus which state the meeting
+  was in, defaulting to New York.
+- Files: `config/schema.sql` (`meetings`, `meeting_logs` tables), `utils/usStates.js` (the 50-state
+  list, New York default, shared by the API and the view), `utils/meetingLog.js` (history writer,
+  modeled on `utils/sampleKitLog.js`), `routes/api/meetings.js` (list/add/edit/history, all
+  `requireRole('SuperAdmin')`), `views/views/meeting.ejs` (table + add/edit modal with state dropdown +
+  history modal), `utils/nav.js` (new `meeting` section, SuperAdmin rule, not `locked`), `server.js`
+  (mounts `/api/meetings`).
+- DB/API impact: two new tables (`meetings`, `meeting_logs`), created automatically on next boot via
+  `config/schema.sql`'s `CREATE TABLE IF NOT EXISTS` — no manual migration needed. New endpoints under
+  `/api/meetings`.
+- Risks: low — new tables and routes, nothing existing touched. `entry_date` is set server-side
+  (`CURDATE()`) and never accepted from the client. `state` is validated server-side against the fixed
+  50-state list, so a tampered request cannot write an arbitrary string.
+- How to test: log in as SuperAdmin, open the new "Meeting" tab under Admin, add a meeting (state
+  defaults to New York), edit it, and open its history to confirm the edit is logged with who/from/to.
+  Log in as a non-SuperAdmin and confirm the tab is absent and `/api/meetings` returns 403.
+- Status: done (not yet pushed)
 
 ### 2026-12-16 — feature: Sample Kit tab (SuperAdmin only)
 - What: new tab "Sample Kit" tracking kits sent to dealers — dealer name, company name, date sent, an

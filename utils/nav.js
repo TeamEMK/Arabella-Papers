@@ -279,6 +279,12 @@ const SECTIONS = [
     id: 'sampleKit', group: 'Admin', name: 'Sample Kit', icon: 'fa-box-open',
     rule: (role) => role === 'SuperAdmin',
   },
+  // A record of dealer meetings — same shape as Sample Kit above, plus which
+  // US state it was in. SuperAdmin alone, same reasoning as Sample Kit.
+  {
+    id: 'meeting', group: 'Admin', name: 'Meeting', icon: 'fa-handshake',
+    rule: (role) => role === 'SuperAdmin',
+  },
   {
     id: 'users', group: 'Admin', name: 'Users', icon: 'fa-users',
     rule: (role) => role === 'SuperAdmin', locked: true,
