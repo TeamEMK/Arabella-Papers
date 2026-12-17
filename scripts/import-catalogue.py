@@ -71,6 +71,27 @@ FONT_SHELVES = [
 SKIP_WHOLE_LIBRARY = 'library'
 
 
+# MEDIUMBLOB's actual ceiling, with a little room to spare. Catalogue pages
+# at 300dpi sit nowhere near this - until a chart printed at poster size
+# (Wax Seal Chart's second page is 39.5in x 52.4in) renders to 18MB and the
+# whole file's import dies on one oversized page. Shrinking that one page
+# alone, rather than lowering DPI for everybody, keeps every normal page at
+# full sharpness.
+MAX_BLOB_BYTES = 16 * 1024 * 1024 - 65536
+
+
+def render_fitting(page, dpi, quality):
+    """Render a page to JPEG, stepping the DPI down if it will not fit in a
+    MEDIUMBLOB. Byte size scales with pixel area, i.e. with dpi squared, so
+    one shrink is usually enough; the loop is there for the rare page that
+    still does not fit after the first guess."""
+    while True:
+        blob = page.get_pixmap(dpi=dpi).tobytes('jpg', jpg_quality=quality)
+        if len(blob) <= MAX_BLOB_BYTES or dpi <= 72:
+            return blob, dpi
+        dpi = max(72, int(dpi * (MAX_BLOB_BYTES / len(blob)) ** 0.5 * 0.95))
+
+
 def font_shelf(low):
     """Which shelf a font PDF belongs on, or an empty string when it does not say."""
     for word, shelf in FONT_SHELVES:
@@ -90,7 +111,8 @@ def classify(filename):
         return 'Order Form', ''
     for word, category in (('border', 'Borders'), ('font', 'Fonts'),
                            ('monogram', 'Monograms'), ('motif', 'Motifs'),
-                           ('pattern', 'Patterns')):
+                           ('pattern', 'Patterns'), ('wax seal', 'Wax Seal'),
+                           ('ribbon', 'Ribbon'), ('rhinestone', 'Rhinestone')):
         if word in low:
             # A font file says which shelf it is, and the shelf is also what
             # its pages are called - "Serif / Page 3" rather than "Vol 2 /
@@ -186,8 +208,10 @@ def main():
         pages = 0
         size = 0
         for i, page in enumerate(doc, start=1):
-            pix = page.get_pixmap(dpi=DPI)
-            blob = pix.tobytes('jpg', jpg_quality=JPEG_QUALITY)
+            blob, used_dpi = render_fitting(page, DPI, JPEG_QUALITY)
+            if used_dpi < DPI:
+                print('    page %d is oversized at %ddpi (%s) - rendered at %ddpi instead'
+                      % (i, DPI, page.rect, used_dpi))
             small = page.get_pixmap(dpi=THUMB_DPI).tobytes('jpg', jpg_quality=THUMB_QUALITY)
             size += len(blob) + len(small)
             name = ('%s · Page %d' % (label, i)) if label else ('Page %d' % i)

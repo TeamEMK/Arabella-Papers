@@ -45,6 +45,30 @@ Read the rules below before using this file. Then use the Project Map to find re
 
 ## Change Log
 
+### 2026-12-17 — feature: imported the Wax Seal, Ribbon and Rhinestone designs
+- What: ran `scripts/import-catalogue.py` against the three PDFs the user provided (`Wax Seal
+  Chart.pdf`, `Ribbon PDF.pdf`, `rhinestone PDF.pdf`) to actually populate the three categories added
+  earlier today — 8 pages in total (Wax Seal: 2, Ribbon: 5, Rhinestone: 1), rendered to JPEG the same
+  way as every other volume in the catalogue.
+- Why: user handed over the source PDFs for the three new categories right after they were added, so
+  the categories would show real designs instead of being empty.
+- Files: `scripts/import-catalogue.py` — taught `classify()` the "wax seal" / "ribbon" / "rhinestone"
+  filename keywords, and added `render_fitting()` so one oversized page cannot fail the whole import:
+  the second page of `Wax Seal Chart.pdf` is a 39.5in x 52.4in chart that renders to an 18MB JPEG at
+  the usual 300dpi, over MySQL's 16MB `MEDIUMBLOB` ceiling — that one page alone now renders at a lower
+  DPI (274dpi, picked automatically) instead of the whole run dying on it.
+- DB/API impact: 8 new rows in `catalogue_items` (local dev DB only — see below).
+- Risks: low. The DPI step-down only engages for a page that would not fit the column at all, so every
+  normal page still renders at full 300dpi quality.
+- How to test: confirmed directly in the local dev DB — `SELECT category, name, LENGTH(bytes) FROM
+  catalogue_items WHERE category IN ('Wax Seal','Ribbon','Rhinestone')` returns all 8 rows with sane
+  byte sizes. Open the Design Catalogue admin tab and the three categories should now show real pages
+  instead of being empty.
+- Status: done on the local dev database only. **Not run against the live database** — the import
+  script treats that as a separate, explicit step (`--live`), and nothing in this conversation asked
+  for it in so many words. Pushing the code changes and whether to run the import live is still
+  pending the user's go-ahead.
+
 ### 2026-12-17 — feature: Wax Seal, Ribbon and Rhinestone categories on the Design Catalogue
 - What: added three new categories — Wax Seal, Ribbon, Rhinestone — to the Design Catalogue, so the
   admin can upload designs under them and they show on the public /catalogue page with their own
