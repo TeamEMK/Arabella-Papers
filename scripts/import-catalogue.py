@@ -79,12 +79,26 @@ SKIP_WHOLE_LIBRARY = 'library'
 # full sharpness.
 MAX_BLOB_BYTES = 16 * 1024 * 1024 - 65536
 
+# Rendering at the requested DPI needs the WHOLE raw bitmap in memory before
+# it is ever compressed - for Wax Seal Chart's 39.5in x 52.4in second page,
+# that is ~560MB for one page, and asking for it outright failed outright
+# with a malloc error on a machine that otherwise had gigabytes free. Pick a
+# starting DPI that keeps the raw bitmap under this many pixels, so the first
+# attempt is one mupdf can actually allocate; the loop below still shrinks
+# further if even that does not fit a MEDIUMBLOB.
+SAFE_START_PIXELS = 40_000_000
+
 
 def render_fitting(page, dpi, quality):
     """Render a page to JPEG, stepping the DPI down if it will not fit in a
     MEDIUMBLOB. Byte size scales with pixel area, i.e. with dpi squared, so
     one shrink is usually enough; the loop is there for the rare page that
     still does not fit after the first guess."""
+    rect = page.rect
+    if rect.width > 0 and rect.height > 0:
+        safe_dpi = 72 * (SAFE_START_PIXELS / (rect.width * rect.height)) ** 0.5
+        dpi = min(dpi, max(72, int(safe_dpi)))
+
     while True:
         blob = page.get_pixmap(dpi=dpi).tobytes('jpg', jpg_quality=quality)
         if len(blob) <= MAX_BLOB_BYTES or dpi <= 72:

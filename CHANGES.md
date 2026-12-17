@@ -45,6 +45,47 @@ Read the rules below before using this file. Then use the Project Map to find re
 
 ## Change Log
 
+### 2026-12-17 — deploy: Wax Seal, Ribbon and Rhinestone pushed to the live database
+- What: ran `scripts/import-catalogue.py "<folder>" --live` (Wax Seal: 2 pages, Ribbon: 5 pages,
+  Rhinestone: 1 page) then `scripts/crop-enhance-catalogue.py "Wax Seal" "Ribbon" "Rhinestone" --live`
+  against the live database, matching what had already been checked on the local dev DB. The first
+  `--live` attempt failed on a memory error (see the fix entry below); confirmed nothing had been
+  written before retrying with the fix in place.
+- Why: explicit go-ahead from the user to push the catalogue content live, after everything had been
+  verified locally.
+- Files: none - data only; the code behind it (`routes/api/catalogue.js`, `views/catalogue.ejs`,
+  `scripts/import-catalogue.py`, `scripts/crop-enhance-catalogue.py`) was already pushed to `origin/main`
+  earlier today.
+- DB/API impact: live `catalogue_items` now holds the same 8 rows as the local dev DB for these three
+  categories (Ribbon 5, Wax Seal 2, Rhinestone 1), cropped and enhanced the same way.
+- Risks: none remaining - verified row counts and total byte sizes directly against the live database
+  after the run.
+- How to test: open the live Design Catalogue (admin or client-facing) and confirm Wax Seal, Ribbon and
+  Rhinestone show the same cropped, enhanced pages as local dev.
+- Status: done. Live.
+
+### 2026-12-17 — fix: oversized-page malloc failure in import-catalogue.py
+- What: `render_fitting()` always rendered at the full requested DPI first and only shrank afterward if
+  the JPEG was too big for a MEDIUMBLOB. For Wax Seal Chart's 39.5in x 52.4in second page, that first
+  attempt needs the entire ~560MB raw bitmap in memory before it is ever compressed, and that single
+  allocation failed outright (`malloc (559023750 bytes) failed`) when pushing to the live database, even
+  though the machine had gigabytes free - twice in a row. Added a pre-check that picks a safe starting
+  DPI from the page's own dimensions (capped at 40 megapixels raw) before the first render, so the live
+  run never attempts that allocation at all; the existing shrink-further loop still runs if even that
+  does not fit a MEDIUMBLOB.
+- Why: discovered live - the live import of Wax Seal/Ribbon/Rhinestone failed twice with this error
+  before the fix went in.
+- Files: `scripts/import-catalogue.py`.
+- DB/API impact: none directly - a script-only fix. Confirmed nothing had been committed to the live
+  database by either failed attempt (`SELECT ... WHERE category IN (...)` returned no rows) before
+  retrying.
+- Risks: low. The cap only lowers the STARTING guess for very large pages; every normal catalogue page
+  (letter-sized and smaller) is far under 40 megapixels at 300dpi and renders exactly as before.
+- How to test: `python scripts/import-catalogue.py "<folder with a poster-sized PDF>" --dry` should
+  report a safe starting DPI for the oversized page instead of crashing.
+- Status: done and already relied on - see the deploy entry above, which succeeded only after this fix
+  went in.
+
 ### 2026-12-17 — content: reverted Rhinestone back to one page, per the office's WhatsApp reply
 - What: undid the two entries below. The office's own WhatsApp thread (Arabella Papers eMarketing BA
   group) was asked whether individual per-stone images were wanted and replied no - they want the
