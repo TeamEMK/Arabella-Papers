@@ -45,6 +45,28 @@ Read the rules below before using this file. Then use the Project Map to find re
 
 ## Change Log
 
+### 2026-12-17 — content: zoomed each Rhinestone swatch in on its own stone
+- What: each of the 30 Rhinestone images (see entry below) still carried the original chart's large
+  mostly-empty bordered square around a tiny stone, which read as "too much white" in the catalogue
+  grid. Cropped each one down to the stone itself (code/label underneath left as is) and scaled it back
+  up to fill the frame, so the stone is now the main thing on the tile instead of a speck in a blank box.
+- Why: user said the tiles showed too much white space around each stone.
+- Files: none - data-only change, ad-hoc script against the local dev DB bytes/thumb only (same
+  reasoning as the entry below: a one-time re-shape of Rhinestone's own rows).
+- DB/API impact: `catalogue_items.bytes`/`thumb` updated in place for all 30 Rhinestone rows (matched by
+  `code`) - no rows added or removed.
+- Risks: low, local DB only. The crop is found automatically per image (the square's border lines, then
+  the largest blob of non-background pixels inside them), not by hand, so it was checked against several
+  awkward cases before running on all 30: a near-invisible "clear" stone, black "onyx", a teardrop shape,
+  and one stone sitting close enough to the top border that an early version of the detector missed the
+  border line entirely and zoomed into blank wall instead of the stone - fixed by lowering how dark a
+  border line has to read to count, and by taking the largest connected blob rather than the bounding box
+  of every dark pixel (a couple of stray pixels near the border were otherwise stretching the crop back
+  out to nearly the full square).
+- How to test: open Design Catalogue, Rhinestone - every tile should show its stone filling most of the
+  tile rather than a small dot in a mostly blank square.
+- Status: done on the local dev database only - not pushed, not run against the live database.
+
 ### 2026-12-17 — content: Rhinestone split into 30 individual swatches
 - What: replaced the single full-page Rhinestone catalogue item with 30 individual swatch images, one
   per rhinestone (e.g. "small rose pink" / AP-266), from the pre-cropped PNGs the user supplied in
