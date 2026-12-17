@@ -45,6 +45,25 @@ Read the rules below before using this file. Then use the Project Map to find re
 
 ## Change Log
 
+### 2026-12-17 — content: Rhinestone split into 30 individual swatches
+- What: replaced the single full-page Rhinestone catalogue item with 30 individual swatch images, one
+  per rhinestone (e.g. "small rose pink" / AP-266), from the pre-cropped PNGs the user supplied in
+  `Rhinestones_Original_PDF_Crops.zip`. Each file's own name ("01 AP-266 small rose pink.png") gave the
+  sort order, code and display name directly - no manual data entry.
+- Why: the single chart image made it hard to pick one stone; the user cropped it into 30 individual
+  images and asked for those to be used instead.
+- Files: none - data-only change, done with an ad-hoc script against the local dev DB (not saved as a
+  project script, since it is a one-time re-shape of Rhinestone's own rows and nothing else in the
+  catalogue works this way).
+- DB/API impact: `catalogue_items` - deleted the 1 existing Rhinestone row, inserted 30 new ones
+  (category 'Rhinestone', name and code from the filename, `bytes`/`thumb` both set to the PNG as
+  supplied - the crops are small, ~140x125px, so no separate thumbnail was generated).
+- Risks: low, local DB only. The supplied crops are low-resolution (sized for a grid tile, not for
+  zooming into); worth a second look if the catalogue's zoom view is ever used on these.
+- How to test: open Design Catalogue (admin or the client-facing one) and confirm Rhinestone shows 30
+  tiles, each labelled with its own code and colour name.
+- Status: done on the local dev database only - not pushed, not run against the live database.
+
 ### 2026-12-17 — fix: cropped and sharpened the Wax Seal, Ribbon and Rhinestone photos
 - What: all 8 imported pages (Wax Seal: 2, Ribbon: 5, Rhinestone: 1) were photographed, not scanned, and
   carried the desk/binder background and a shadowed gap around the actual page, with a flat, slightly
