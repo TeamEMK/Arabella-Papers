@@ -45,6 +45,22 @@ Read the rules below before using this file. Then use the Project Map to find re
 
 ## Change Log
 
+### 2026-12-17 — content: reverted Rhinestone back to one page, per the office's WhatsApp reply
+- What: undid the two entries below. The office's own WhatsApp thread (Arabella Papers eMarketing BA
+  group) was asked whether individual per-stone images were wanted and replied no - they want the
+  catalogue "in the same category-wise format... with all related items grouped together in one image,"
+  the same as every other category. Re-ran `scripts/import-catalogue.py` on the original `rhinestone
+  PDF.pdf` to get a fresh single-page row, then `scripts/crop-enhance-catalogue.py "Rhinestone"` on it -
+  same treatment Wax Seal and Ribbon already have. Deleted the 30 leftover individual-swatch rows (a
+  different `file_name` pattern than the page import, so they survived the re-import and had to be
+  removed by hand).
+- Why: direct instruction from the office, overriding the earlier request to split it into 30 images.
+- Files: none - data-only.
+- DB/API impact: `catalogue_items` - back to exactly 1 Rhinestone row, same shape as before the split.
+- Risks: none - reverts cleanly to a state already shipped and checked (see the fix entry further down).
+- How to test: Design Catalogue, Rhinestone - one page, the whole chart, matching Wax Seal/Ribbon's look.
+- Status: done on the local dev database only - not pushed, not run against the live database.
+
 ### 2026-12-17 — content: zoomed each Rhinestone swatch in on its own stone
 - What: each of the 30 Rhinestone images (see entry below) still carried the original chart's large
   mostly-empty bordered square around a tiny stone, which read as "too much white" in the catalogue
