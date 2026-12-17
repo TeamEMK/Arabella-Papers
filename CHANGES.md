@@ -33,7 +33,7 @@ Read the rules below before using this file. Then use the Project Map to find re
 | Order/quote domain logic | `utils/orderId.js`, `utils/idgen.js`, `utils/linerCode.js`, `utils/linerTags.js`, `utils/quotePdf.js`, `utils/remake.js`, `utils/urgency.js`, `utils/vectorDuty.js`, `utils/vectorGate.js`, `utils/vectorReport.js` | Order ID generation, liner codes, quote PDFs, vector/urgency gating rules |
 | Reporting | `utils/stageReport.js`, `utils/productionStages.js`, `utils/productionBoard.js`, `utils/clientActivity.js`, `utils/auditlog.js` | Stage/production reporting and audit logging |
 | Scripts (ops) | `scripts/backup-*.{ps1,cmd,js}` | Live DB backup — see [[backup-script-shows-dialogs]], never run as a test |
-| Scripts (one-off / migration) | `scripts/import-*.js`, `scripts/import-*.py`, `scripts/fix-*.js`, `scripts/renumber-*.js`, `scripts/tag-*.js`, `scripts/code-*.js`, `scripts/set-font-counts.py`, `scripts/shrink-pdf.py` | One-off data import/fix scripts — treat as reference, not routinely re-run |
+| Scripts (one-off / migration) | `scripts/import-*.js`, `scripts/import-*.py`, `scripts/crop-enhance-catalogue.py`, `scripts/fix-*.js`, `scripts/renumber-*.js`, `scripts/tag-*.js`, `scripts/code-*.js`, `scripts/set-font-counts.py`, `scripts/shrink-pdf.py` | One-off data import/fix scripts — treat as reference, not routinely re-run |
 | Scripts (smoke tests) | `scripts/smoke-*.js` | Manual smoke-test scripts per feature area (run individually via `npm run smoke:*` or `node scripts/...`) |
 | Scripts (browse/debug) | `scripts/browse-*.js`, `scripts/probe-*.js` | Ad-hoc inspection scripts for diagnosing specific records/flows |
 
@@ -44,6 +44,31 @@ Read the rules below before using this file. Then use the Project Map to find re
 | | | | |
 
 ## Change Log
+
+### 2026-12-17 — fix: cropped and sharpened the Wax Seal, Ribbon and Rhinestone photos
+- What: all 8 imported pages (Wax Seal: 2, Ribbon: 5, Rhinestone: 1) were photographed, not scanned, and
+  carried the desk/binder background and a shadowed gap around the actual page, with a flat, slightly
+  soft look. Added `scripts/crop-enhance-catalogue.py`, which finds the real page edges and crops to
+  them, then lifts contrast and sharpens a little. Ran it once against all three categories in the
+  local DB.
+- Why: user asked for the images to be enhanced and cropped to the page content, not left as full
+  photographed pages.
+- Files: new `scripts/crop-enhance-catalogue.py`.
+- DB/API impact: replaced the `bytes`/`thumb` of the same 8 `catalogue_items` rows added in the entry
+  below — no schema change, no new rows.
+- Risks: medium, caught before it shipped. A first version of the edge-finder used a single per-row/
+  per-column brightness check, which worked for Wax Seal and Rhinestone but mistook the Ribbon PDF's one
+  row of three near-black ribbons for "outside the page" and cropped off the title and two rows above
+  it. Fixed by requiring a longer in-band run (2.5% of the image's own width/height) scanning in from
+  each edge, so a single dark design band can never be mistaken for the image's own background however
+  dark it runs — the search never even looks at what is deep inside the image. Re-imported fresh,
+  unprocessed pages from the source PDFs before reprocessing, rather than cropping the already-cropped
+  images, which would have stacked the crop and the sharpening a second time.
+- How to test: open the Design Catalogue admin tab for Wax Seal, Ribbon and Rhinestone and confirm every
+  page shows its full content (titles and every swatch row) with no mounting background or shadow strip
+  at the edges. `python scripts/crop-enhance-catalogue.py "<category>" --dry` previews the crop box and
+  file size without writing anything.
+- Status: done on the local dev database only — not pushed, not run against the live database.
 
 ### 2026-12-17 — feature: imported the Wax Seal, Ribbon and Rhinestone designs
 - What: ran `scripts/import-catalogue.py` against the three PDFs the user provided (`Wax Seal
