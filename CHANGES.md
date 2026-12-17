@@ -45,6 +45,27 @@ Read the rules below before using this file. Then use the Project Map to find re
 
 ## Change Log
 
+### 2026-12-17 — feature: Wax Seal, Ribbon and Rhinestone categories on the Design Catalogue
+- What: added three new categories — Wax Seal, Ribbon, Rhinestone — to the Design Catalogue, so the
+  admin can upload designs under them and they show on the public /catalogue page with their own
+  hand-drawn sidebar icon, the same way Borders/Fonts/Monograms/Motifs/Patterns/Order Form do.
+- Why: user asked for these 3 to be added as new categories, from a screenshot of the public catalogue
+  page's sidebar.
+- Files: `routes/api/catalogue.js` (added the three names to the `CATEGORIES` list used for the admin
+  upload dropdown and server-side validation), `views/catalogue.ejs` (added a `CAT_MARK` line-drawn icon
+  for each, matching the existing house style, with a generic star icon as the fallback for anything
+  not in the map).
+- DB/API impact: none to the schema — `category` on `catalogue_items` is already a free-text column.
+  The public catalogue's sidebar is built from whatever categories actually have an active item in
+  them, so these three will not appear there until the admin uploads at least one design under each via
+  the Design Catalogue tab.
+- Risks: low — additive to a fixed list and an icon map; nothing existing changed.
+- How to test: open the Design Catalogue admin tab, confirm Wax Seal/Ribbon/Rhinestone are in the
+  category dropdown, upload a design under one, then open /catalogue as a client and confirm the new
+  category appears in the sidebar with its own icon (not the generic star).
+- Status: done (not yet pushed) — verified via the admin API: the three names appear in
+  `GET /api/catalogue`'s `categories`, and uploading with an unrecognized category is still rejected.
+
 ### 2026-12-16 — feature: Duration (minutes) field on Meeting tab
 - What: added a "Duration (Minutes)" field to the Meeting tab — a required number, not a Yes/No flag,
   per the user's choice. The list shows a "25+" badge next to any meeting that ran 25 minutes or more,

@@ -22,7 +22,15 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 4 *
 // Borders, three volumes of Fonts, Monograms, Motifs, Patterns, and the order
 // form. "Forms" was a guess from a half-heard recording and meant the order
 // form, not a category of design.
-const CATEGORIES = ['Borders', 'Fonts', 'Monograms', 'Motifs', 'Patterns', 'Order Form'];
+//
+// Wax Seal, Ribbon and Rhinestone are not paper designs at all - they are
+// finishing touches the office sells alongside the stationery - but they are
+// shown and uploaded the same way as everything else here, so they sit in
+// the same list rather than needing a table of their own.
+const CATEGORIES = [
+  'Borders', 'Fonts', 'Monograms', 'Motifs', 'Patterns', 'Order Form',
+  'Wax Seal', 'Ribbon', 'Rhinestone',
+];
 
 // Pictures only. This is a gallery - a PDF or a spreadsheet here would show
 // as a broken image on a page the client's customers are looking at.
