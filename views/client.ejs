@@ -538,6 +538,18 @@
            and send the estimate as a PDF.</p>
         <div class="go">Open the calculator &nbsp;&rsaquo;</div>
       </a>
+      <%# A new tab, unlike the doors above: this one needs no sign-in at
+           all - it is the link handed to a couple so they can look up their
+           own order - so leaving does not mean losing this session, and
+           opening it beside the dashboard is what makes it easy to copy the
+           address back out to give to a customer. %>
+      <a class="door" href="/track" target="_blank" rel="noopener">
+        <i class="fa-solid fa-truck-fast"></i>
+        <h2>Track an Order</h2>
+        <p>The link to hand your own customer: their name and order number,
+           and which stage it has reached.</p>
+        <div class="go">Open order tracking &nbsp;&rsaquo;</div>
+      </a>
     </div>
   </div>
 <% } else { %>

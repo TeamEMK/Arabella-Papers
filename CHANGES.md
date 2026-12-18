@@ -45,6 +45,22 @@ Read the rules below before using this file. Then use the Project Map to find re
 
 ## Change Log
 
+### 2026-12-18 — feature: "Track an Order" door on the client dashboard
+- What: added a fifth door to the client dashboard (`views/client.ejs`), linking to `/track` - the
+  app's own existing public order-tracking page (`routes/track.js`), which needs no login and is the
+  link a dealer hands to their own customer. Opens in a new tab, unlike the other doors, since it needs
+  no sign-in and leaving it open does not cost the dealer their dashboard session.
+- Why: user asked for `mis.arabellapapers.com/track` to be added to the client dashboard - that domain
+  is this app's own production address (see `utils/notify.js` and others), so this is a link to a page
+  already built, not a new feature to write.
+- Files: `views/client.ejs`.
+- DB/API impact: none - a template-only change, no schema or route touched.
+- Risks: none - additive link to an existing, already-public page.
+- How to test: log into the client portal and confirm a "Track an Order" door appears alongside Envelope
+  Liners / Design Catalogue / Paper Stock / Price Calculator, and that it opens `/track` in a new tab.
+- Status: done, verified locally (server was already running from the previous session; EJS templates
+  are not cached, so the edit took effect without a restart). Not pushed, not deployed live.
+
 ### 2026-12-17 — deploy: Wax Seal, Ribbon and Rhinestone pushed to the live database
 - What: ran `scripts/import-catalogue.py "<folder>" --live` (Wax Seal: 2 pages, Ribbon: 5 pages,
   Rhinestone: 1 page) then `scripts/crop-enhance-catalogue.py "Wax Seal" "Ribbon" "Rhinestone" --live`
